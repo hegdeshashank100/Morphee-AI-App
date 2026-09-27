@@ -299,6 +299,9 @@ export class PersonTracker {
     this.lostFramesTotal = 0;
     this.reacquisitionsTotal = 0;
     this.trackIdSwitches = 0;
+    this.totalTracksTerminated = 0;
+    this.duplicateDetectionsFiltered = 0;
+    this.duplicateTracksPrevented = 0;
     this.averageJitter = 0;
     this.lastPrimaryTrackId = null;
     this.diagnostics = {};
@@ -323,6 +326,7 @@ export class PersonTracker {
         if (!toKeep.has(id)) {
           track.state = 'TERMINATED';
           this.tracks.delete(id);
+          this.totalTracksTerminated++;
         }
       }
     }
@@ -336,6 +340,9 @@ export class PersonTracker {
     this.nextTrackId = 1;
     this.lastTimestampMs = 0;
     this.totalTracksCreated = 0;
+    this.totalTracksTerminated = 0;
+    this.duplicateDetectionsFiltered = 0;
+    this.duplicateTracksPrevented = 0;
     this.lostFramesTotal = 0;
     this.reacquisitionsTotal = 0;
     this.trackIdSwitches = 0;
@@ -416,6 +423,7 @@ export class PersonTracker {
 
         if (iou > 0.35 || dist < 0.08) {
           isDuplicate = true;
+          this.duplicateDetectionsFiltered++;
           break;
         }
       }
@@ -592,6 +600,7 @@ export class PersonTracker {
         } else {
           track.state = 'TERMINATED';
           this.tracks.delete(track.trackId);
+          this.totalTracksTerminated++;
         }
       }
     }
@@ -606,7 +615,9 @@ export class PersonTracker {
           return Math.hypot(t.centroid.x - det.centroid.x, t.centroid.y - det.centroid.y) < 0.10;
         });
 
-        if (!tooCloseToExistingTrack && this.tracks.size < this.maxPeople) {
+        if (tooCloseToExistingTrack) {
+          this.duplicateTracksPrevented++;
+        } else if (this.tracks.size < this.maxPeople) {
           const newId = this.nextTrackId++;
           const newTrack = new TrackedPerson(newId, det.centroid, det.bbox, det.scale, timestampMs);
           newTrack.face = {
@@ -649,11 +660,15 @@ export class PersonTracker {
 
     this.diagnostics = {
       totalTracksCreated: this.totalTracksCreated,
+      totalTracksTerminated: this.totalTracksTerminated,
+      duplicateDetectionsFiltered: this.duplicateDetectionsFiltered,
+      duplicateTracksPrevented: this.duplicateTracksPrevented,
       activeTracks: activeCount,
       coastingTracks: survivingTracks.filter(t => t.state === 'COASTING').length,
       lostFramesTotal: this.lostFramesTotal,
       reacquisitionsTotal: this.reacquisitionsTotal,
       trackIdSwitches: this.trackIdSwitches,
+      primaryFocusChanges: this.trackIdSwitches,
       averageJitter: parseFloat(this.averageJitter.toFixed(4)),
       faceConfidence: parseFloat(faceConf.toFixed(2)),
       poseConfidence: parseFloat(poseConf.toFixed(2)),
