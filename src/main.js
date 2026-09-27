@@ -5,6 +5,7 @@ import { VrmRenderer as FaceRenderer } from './modules/vrmRenderer.js';
 import { detectGPU, populateGPUInfo } from './modules/gpuDetect.js';
 import { assetManager } from './modules/core/assetManager.js';
 import { profiler } from './modules/core/profiler.js';
+import { inferenceScheduler } from './modules/core/inferenceScheduler.js';
 import AVATAR_MODELS from './modules/avatarModels.js';
 
 // ────────────────────────────────────────────────
@@ -272,6 +273,7 @@ settingsManager.bindUI(document);
 const initialTargetFps = settingsManager.get('targetFps');
 performanceManager.setTargetFps(initialTargetFps);
 renderScheduler.setTargetFps(initialTargetFps);
+inferenceScheduler.setTargetFps(initialTargetFps);
 faceRenderer.setScheduler(renderScheduler);
 
 performanceManager.setMode(settingsManager.get('performanceProfile'));
@@ -283,6 +285,7 @@ faceRenderer.setAntialiasing(settingsManager.get('antiAliasing'));
 settingsManager.on('targetFps', (val) => {
   performanceManager.setTargetFps(val);
   renderScheduler.setTargetFps(val);
+  inferenceScheduler.setTargetFps(val);
 });
 
 settingsManager.on('performanceProfile', (val) => {
@@ -824,10 +827,14 @@ function loop() {
     lastLoopVideoTime = currentVideoTime;
   }
 
-  // 1. Query adaptive inference schedule from PerformanceManager (only on new camera frames)
-  const schedule = isNewCameraFrame
-    ? performanceManager.getSchedule(null, { bodyTracking, handTracking })
-    : { face: false, pose: false, hands: false };
+  // 1. Query intelligent inference schedule & hand-presence gating from InferenceScheduler
+  const currentTracks = personTracker ? Array.from(personTracker.tracks.values()) : [];
+  const schedule = inferenceScheduler.getSchedule(now, {
+    bodyTracking,
+    handTracking,
+    isNewCameraFrame,
+    trackedPersons: currentTracks
+  });
 
   // 2. FaceLandmarker inference (prioritized as primary identity anchor)
   let faceResult = lastFaceResult;
@@ -837,6 +844,7 @@ function loop() {
     faceResult = tracker.detect(video, now);
     faceInferMs = tracker.lastInferMs || (performance.now() - tFace0);
     lastFaceResult = faceResult;
+    inferenceScheduler.recordFaceResult(now, faceResult, faceInferMs);
   }
 
   // 3. Body + Hand Tracking (isolated timing via bodyTracker)
@@ -856,6 +864,7 @@ function loop() {
       bodyResult.poseCount = rawBody.poseCount;
       bodyResult.pose = rawBody.pose;
       bodyResult.poseConfidence = rawBody.poseConfidence;
+      inferenceScheduler.recordPoseResult(now, rawBody, poseInferMs);
     } else if (!bodyTracking) {
       bodyResult.poses = [];
       bodyResult.poseCount = 0;
@@ -863,25 +872,18 @@ function loop() {
       bodyResult.poseConfidence = 0;
     }
 
-    let isHandSkipped = false;
     if (runHands) {
       bodyResult.hands = rawBody.hands;
       bodyResult.handCount = rawBody.handCount;
       bodyResult.handsRaw = rawBody.handsRaw;
       bodyResult.handConfidence = rawBody.handConfidence;
-      isHandSkipped = false;
+      inferenceScheduler.recordHandResult(now, rawBody, handInferMs);
     } else if (!handTracking) {
       bodyResult.hands = [];
       bodyResult.handCount = 0;
       bodyResult.handsRaw = null;
       bodyResult.handConfidence = 0;
-      isHandSkipped = false;
-    } else {
-      // Hand tracking enabled, but inference was staggered/skipped on this cadence frame
-      isHandSkipped = true;
     }
-    bodyResult.isHandSkipped = isHandSkipped;
-    lastBodyResult = bodyResult;
   } else {
     if (!bodyTracking) {
       bodyResult.poses = [];
@@ -894,11 +896,12 @@ function loop() {
       bodyResult.handCount = 0;
       bodyResult.handsRaw = null;
       bodyResult.handConfidence = 0;
-      bodyResult.isHandSkipped = false;
-    } else {
-      bodyResult.isHandSkipped = true;
     }
   }
+
+  bodyResult.isHandSkipped = schedule.isHandSkipped;
+  bodyResult.isPoseSkipped = schedule.isPoseSkipped;
+  lastBodyResult = bodyResult;
 
   // 4. Phase 5 & 6: Persistent Tracking & Multi-Avatar Assignment
   const tTrack0 = performance.now();
@@ -1000,13 +1003,15 @@ function loop() {
       }
 
       // Apply hands tracking (strictly isolated to this physical person's hands)
-      if (handTracking && person.hands && person.hands.length > 0) {
+      if (handTracking && person.hands && person.hands.length > 0 && !person.handsStale) {
         avatar.applyHands(
           person.hands,
           person.pose ? person.pose.landmarks : null,
           person.pose ? person.pose.worldLandmarks : null,
           alpha
         );
+      } else {
+        avatar.relaxHands(alpha * 0.35);
       }
     }
     avatarUpdateMs = performance.now() - tAvatar0;
@@ -1108,7 +1113,10 @@ function loop() {
       if (dFaceConf) dFaceConf.textContent = `${Math.round((diag.faceConfidence ?? 0.95) * 100)}%`;
       if (dPoseConf) dPoseConf.textContent = `${Math.round((diag.poseConfidence ?? 0.85) * 100)}%`;
       if (dHandConf) dHandConf.textContent = `${Math.round((diag.handConfidence ?? 0.85) * 100)}%`;
-      if (dHandState) dHandState.textContent = !handTracking ? 'Disabled' : (isHandSkipped ? 'Cached (Interleaved)' : 'Active Frame');
+      if (dHandState) {
+        const presence = inferenceScheduler.globalHandPresence;
+        dHandState.textContent = !handTracking ? 'Disabled' : (presence === 'ABSENT' ? 'Gated (Absent)' : (isHandSkipped ? 'Cached (Interleaved)' : 'Active Frame'));
+      }
 
       if (dFaceLms) dFaceLms.textContent = `${diag.validFaceLandmarks ?? 478} / 478 pts`;
       if (dPoseLms) dPoseLms.textContent = `${diag.validPoseLandmarks ?? 33} / 33 pts`;
@@ -1140,7 +1148,13 @@ function loop() {
       validFaceLandmarks: trackingOutput?.diagnostics?.validFaceLandmarks ?? 478,
       validPoseLandmarks: trackingOutput?.diagnostics?.validPoseLandmarks ?? 33,
       detectedHands: bodyResult?.handCount ?? 0,
-      handInferenceState: !handTracking ? 'disabled' : (isHandSkipped ? 'cached' : 'detected'),
+      handInferenceState: !handTracking ? 'disabled' : (inferenceScheduler.globalHandPresence === 'ABSENT' ? 'gated_absent' : (isHandSkipped ? 'cached' : 'detected')),
+      handPresenceState: inferenceScheduler.globalHandPresence,
+      handGatingReason: inferenceScheduler.handGatingReason,
+      isHandStale: inferenceScheduler.isHandStale(now),
+      faceCadenceHz: inferenceScheduler.getTelemetry(now).faceCadenceHz,
+      poseCadenceHz: inferenceScheduler.getTelemetry(now).poseCadenceHz,
+      handCadenceHz: inferenceScheduler.getTelemetry(now).handCadenceHz,
       trackingLostFrames: trackingOutput?.diagnostics?.lostFramesTotal ?? 0,
       reacquisitionCount: trackingOutput?.diagnostics?.reacquisitionsTotal ?? 0,
       averageJitter: trackingOutput?.diagnostics?.averageJitter ?? 0,

@@ -30,6 +30,8 @@ import {
 } from './scratchPool.js';
 import { disposeVRM } from './vramDisposer.js';
 
+const scratchQuatIdentity = new THREE.Quaternion();
+
 // ── Pose Landmark Indices (MediaPipe Pose) ──
 const POSE_IDX = {
   leftShoulder: 11, rightShoulder: 12,
@@ -507,6 +509,47 @@ export class AvatarInstance {
             bone.rotation.set(0, 0, curl * (side === 'left' ? maxRot : -maxRot));
           }
         }
+      }
+    }
+  }
+
+  /**
+   * Smoothly relaxes finger curls toward neutral resting pose when hands are absent or stale.
+   * Prevents abrupt arm/hand snapping or frozen mid-air hands.
+   * @param {number} [alpha=0.15]
+   */
+  relaxHands(alpha = 0.15) {
+    if (!this.bones || !this.bones.fingers) return;
+    const maxRot = THREE.MathUtils.degToRad(75);
+
+    for (const key in this._fingerCurlState) {
+      const prev = this._fingerCurlState[key];
+      if (prev > 0.001) {
+        const curl = prev * (1 - alpha);
+        this._fingerCurlState[key] = curl < 0.001 ? 0 : curl;
+        const [side, finger, jStr] = key.split('_');
+        const j = parseInt(jStr, 10);
+        const bones = FINGER_BONE_NAMES[finger];
+        if (bones && bones[j]) {
+          const boneKey = `${side}${bones[j]}`;
+          const bone = this.bones.fingers[boneKey] || this.vrm?.humanoid?.getNormalizedBoneNode(boneKey);
+          if (bone) {
+            if (finger === 'thumb') {
+              const sign = side === 'left' ? 1 : -1;
+              bone.rotation.set(0, curl * maxRot * sign, curl * maxRot * sign);
+            } else {
+              bone.rotation.set(0, 0, curl * (side === 'left' ? maxRot : -maxRot));
+            }
+          }
+        }
+      }
+    }
+
+    // Smoothly relax wrist rotation toward neutral identity
+    for (const side of ['left', 'right']) {
+      const handBone = this.bones?.[`${side}Hand`] || this.vrm?.humanoid?.getNormalizedBoneNode(`${side}Hand`);
+      if (handBone && handBone.quaternion) {
+        handBone.quaternion.slerp(scratchQuatIdentity, alpha * 0.5);
       }
     }
   }

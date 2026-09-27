@@ -5,56 +5,58 @@
     "type": "REAL HARDWARE",
     "people": 1,
     "targetFps": 60,
-    "fps": 44.7,
-    "rafFrequencyHz": 60.4,
+    "scheduled": false,
+    "inferenceTelemetry": null,
+    "fps": 50.8,
+    "rafFrequencyHz": 65.1,
     "totalFramesMeasured": 35,
     "scheduler": {
-      "rendered": 35,
-      "skipped": 0,
-      "skipRatio": 0
+      "rendered": 32,
+      "skipped": 3,
+      "skipRatio": 8.6
     },
     "windowSamples": 35,
     "buckets": {
-      "over16ms": 14,
+      "over16ms": 3,
       "over33ms": 0,
       "over50ms": 0,
       "over100ms": 0,
-      "pctOver16ms": 40,
+      "pctOver16ms": 8.6,
       "pctOver33ms": 0,
       "pctOver50ms": 0,
       "pctOver100ms": 0
     },
     "stats": {
       "totalFrameMs": {
-        "avg": 16.43,
-        "median": 16.4,
-        "p95": 18.2,
-        "p99": 19,
-        "worst": 19,
+        "avg": 15.31,
+        "median": 15.2,
+        "p95": 18.4,
+        "p99": 18.5,
+        "worst": 18.5,
         "samples": 35
       },
       "frameIntervalMs": {
-        "avg": 22.36,
-        "median": 22.73,
-        "p95": 24.63,
-        "p99": 24.67,
-        "worst": 24.67,
-        "samples": 35
+        "avg": 19.69,
+        "median": 19.3,
+        "p95": 25.53,
+        "p99": 27.1,
+        "worst": 27.1,
+        "samples": 32
       },
       "pacingErrorMs": {
-        "avg": 5.7,
-        "median": 6.07,
-        "p95": 7.97,
-        "p99": 8,
-        "worst": 8,
+        "avg": 2.76,
+        "median": 2.53,
+        "p95": 8.87,
+        "p99": 10.43,
+        "worst": 10.43,
         "samples": 35
       },
       "faceMs": {
-        "avg": 13.45,
-        "median": 13.4,
-        "p95": 15,
-        "p99": 15,
-        "worst": 15,
+        "avg": 12.53,
+        "median": 12.5,
+        "p95": 14,
+        "p99": 14.2,
+        "worst": 14.2,
         "samples": 35
       },
       "poseMs": {
@@ -77,12 +79,12 @@
         "avg": 0.07,
         "median": 0,
         "p95": 0.3,
-        "p99": 0.6,
-        "worst": 0.6,
+        "p99": 0.8,
+        "worst": 0.8,
         "samples": 35
       },
       "assignmentMs": {
-        "avg": 0.03,
+        "avg": 0.01,
         "median": 0,
         "p95": 0.1,
         "p99": 0.2,
@@ -90,11 +92,11 @@
         "samples": 35
       },
       "avatarUpdateMs": {
-        "avg": 0.06,
+        "avg": 0.04,
         "median": 0,
         "p95": 0.1,
-        "p99": 0.9,
-        "worst": 0.9,
+        "p99": 0.5,
+        "worst": 0.5,
         "samples": 35
       },
       "expressionMs": {
@@ -122,15 +124,15 @@
         "samples": 35
       },
       "physicsMs": {
-        "avg": 0.67,
+        "avg": 0.63,
         "median": 0.6,
-        "p95": 1,
-        "p99": 1.4,
-        "worst": 1.4,
+        "p95": 1.1,
+        "p99": 1.3,
+        "worst": 1.3,
         "samples": 35
       },
       "framingMs": {
-        "avg": 0.01,
+        "avg": 0.02,
         "median": 0,
         "p95": 0.1,
         "p99": 0.2,
@@ -138,9 +140,9 @@
         "samples": 35
       },
       "renderMs": {
-        "avg": 2.08,
+        "avg": 1.95,
         "median": 2,
-        "p95": 2.6,
+        "p95": 2.7,
         "p99": 2.8,
         "worst": 2.8,
         "samples": 35
@@ -153,8 +155,10 @@
     "type": "REAL HARDWARE",
     "people": 1,
     "targetFps": 60,
-    "fps": 32.7,
-    "rafFrequencyHz": 41.4,
+    "scheduled": false,
+    "inferenceTelemetry": null,
+    "fps": 33,
+    "rafFrequencyHz": 41.8,
     "totalFramesMeasured": 35,
     "scheduler": {
       "rendered": 35,
@@ -174,43 +178,43 @@
     },
     "stats": {
       "totalFrameMs": {
-        "avg": 23.72,
-        "median": 23.7,
-        "p95": 25.7,
-        "p99": 25.7,
-        "worst": 25.7,
+        "avg": 23.57,
+        "median": 23.3,
+        "p95": 30.8,
+        "p99": 30.9,
+        "worst": 30.9,
         "samples": 35
       },
       "frameIntervalMs": {
-        "avg": 30.54,
-        "median": 31.13,
-        "p95": 40.57,
-        "p99": 41.77,
-        "worst": 41.77,
+        "avg": 30.3,
+        "median": 31.2,
+        "p95": 39.13,
+        "p99": 40.07,
+        "worst": 40.07,
         "samples": 35
       },
       "pacingErrorMs": {
-        "avg": 13.87,
-        "median": 14.47,
-        "p95": 23.9,
-        "p99": 25.1,
-        "worst": 25.1,
+        "avg": 13.63,
+        "median": 14.53,
+        "p95": 22.47,
+        "p99": 23.4,
+        "worst": 23.4,
         "samples": 35
       },
       "faceMs": {
-        "avg": 13.97,
-        "median": 14.1,
-        "p95": 15.4,
-        "p99": 15.8,
-        "worst": 15.8,
+        "avg": 13.8,
+        "median": 13.4,
+        "p95": 18,
+        "p99": 19.7,
+        "worst": 19.7,
         "samples": 35
       },
       "poseMs": {
-        "avg": 7.01,
-        "median": 7,
-        "p95": 8.2,
-        "p99": 8.2,
-        "worst": 8.2,
+        "avg": 6.77,
+        "median": 6.8,
+        "p95": 7.8,
+        "p99": 8.3,
+        "worst": 8.3,
         "samples": 35
       },
       "handsMs": {
@@ -224,309 +228,13 @@
       "trackingMs": {
         "avg": 0.04,
         "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "assignmentMs": {
-        "avg": 0.03,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "avatarUpdateMs": {
-        "avg": 0.03,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.2,
-        "worst": 0.2,
-        "samples": 35
-      },
-      "expressionMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "bodyRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "handRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "physicsMs": {
-        "avg": 0.65,
-        "median": 0.6,
-        "p95": 0.8,
-        "p99": 1,
-        "worst": 1,
-        "samples": 35
-      },
-      "framingMs": {
-        "avg": 0.01,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "renderMs": {
-        "avg": 1.9,
-        "median": 1.8,
-        "p95": 2.4,
-        "p99": 2.5,
-        "worst": 2.5,
-        "samples": 35
-      }
-    }
-  },
-  "1P_FULL": {
-    "id": "1P_FULL",
-    "name": "1P Full Pipeline (Baseline)",
-    "type": "REAL HARDWARE",
-    "people": 1,
-    "targetFps": 60,
-    "fps": 24.2,
-    "rafFrequencyHz": 23.8,
-    "totalFramesMeasured": 35,
-    "scheduler": {
-      "rendered": 35,
-      "skipped": 0,
-      "skipRatio": 0
-    },
-    "windowSamples": 35,
-    "buckets": {
-      "over16ms": 35,
-      "over33ms": 35,
-      "over50ms": 0,
-      "over100ms": 0,
-      "pctOver16ms": 100,
-      "pctOver33ms": 100,
-      "pctOver50ms": 0,
-      "pctOver100ms": 0
-    },
-    "stats": {
-      "totalFrameMs": {
-        "avg": 41.87,
-        "median": 41.6,
-        "p95": 44.4,
-        "p99": 45.6,
-        "worst": 45.6,
-        "samples": 35
-      },
-      "frameIntervalMs": {
-        "avg": 41.39,
-        "median": 41.8,
-        "p95": 44.7,
-        "p99": 45.9,
-        "worst": 45.9,
-        "samples": 35
-      },
-      "pacingErrorMs": {
-        "avg": 24.73,
-        "median": 25.13,
-        "p95": 28.03,
-        "p99": 29.23,
-        "worst": 29.23,
-        "samples": 35
-      },
-      "faceMs": {
-        "avg": 14.23,
-        "median": 14.2,
-        "p95": 16.1,
-        "p99": 16.2,
-        "worst": 16.2,
-        "samples": 35
-      },
-      "poseMs": {
-        "avg": 7.19,
-        "median": 7.1,
-        "p95": 8.3,
-        "p99": 9.5,
-        "worst": 9.5,
-        "samples": 35
-      },
-      "handsMs": {
-        "avg": 17.66,
-        "median": 17.5,
-        "p95": 19.4,
-        "p99": 19.8,
-        "worst": 19.8,
-        "samples": 35
-      },
-      "trackingMs": {
-        "avg": 0.03,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "assignmentMs": {
-        "avg": 0.03,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "avatarUpdateMs": {
-        "avg": 0.05,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.2,
-        "worst": 0.2,
-        "samples": 35
-      },
-      "expressionMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "bodyRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "handRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "physicsMs": {
-        "avg": 0.65,
-        "median": 0.6,
-        "p95": 1,
-        "p99": 1,
-        "worst": 1,
-        "samples": 35
-      },
-      "framingMs": {
-        "avg": 0.01,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "renderMs": {
-        "avg": 1.96,
-        "median": 1.9,
-        "p95": 2.4,
-        "p99": 2.9,
-        "worst": 2.9,
-        "samples": 35
-      }
-    }
-  },
-  "2P_FULL": {
-    "id": "2P_FULL",
-    "name": "2P Multi-Person (Baseline)",
-    "type": "REAL HARDWARE",
-    "people": 2,
-    "targetFps": 60,
-    "fps": 22.2,
-    "rafFrequencyHz": 21.8,
-    "totalFramesMeasured": 35,
-    "scheduler": {
-      "rendered": 35,
-      "skipped": 0,
-      "skipRatio": 0
-    },
-    "windowSamples": 35,
-    "buckets": {
-      "over16ms": 35,
-      "over33ms": 35,
-      "over50ms": 0,
-      "over100ms": 0,
-      "pctOver16ms": 100,
-      "pctOver33ms": 100,
-      "pctOver50ms": 0,
-      "pctOver100ms": 0
-    },
-    "stats": {
-      "totalFrameMs": {
-        "avg": 44.07,
-        "median": 44.3,
-        "p95": 46.3,
-        "p99": 49.6,
-        "worst": 49.6,
-        "samples": 35
-      },
-      "frameIntervalMs": {
-        "avg": 44.96,
-        "median": 44.7,
-        "p95": 49.9,
-        "p99": 90.6,
-        "worst": 90.6,
-        "samples": 35
-      },
-      "pacingErrorMs": {
-        "avg": 28.3,
-        "median": 28.03,
-        "p95": 33.23,
-        "p99": 73.93,
-        "worst": 73.93,
-        "samples": 35
-      },
-      "faceMs": {
-        "avg": 19.64,
-        "median": 19.6,
-        "p95": 22.3,
-        "p99": 24.5,
-        "worst": 24.5,
-        "samples": 35
-      },
-      "poseMs": {
-        "avg": 7.54,
-        "median": 7.4,
-        "p95": 8.7,
-        "p99": 9.3,
-        "worst": 9.3,
-        "samples": 35
-      },
-      "handsMs": {
-        "avg": 12.21,
-        "median": 12,
-        "p95": 13.9,
-        "p99": 13.9,
-        "worst": 13.9,
-        "samples": 35
-      },
-      "trackingMs": {
-        "avg": 0.05,
-        "median": 0,
         "p95": 0.2,
         "p99": 0.2,
         "worst": 0.2,
         "samples": 35
       },
       "assignmentMs": {
-        "avg": 0.03,
+        "avg": 0.02,
         "median": 0,
         "p95": 0.1,
         "p99": 0.1,
@@ -534,7 +242,7 @@
         "samples": 35
       },
       "avatarUpdateMs": {
-        "avg": 0.07,
+        "avg": 0.06,
         "median": 0.1,
         "p95": 0.2,
         "p99": 0.2,
@@ -566,187 +274,41 @@
         "samples": 35
       },
       "physicsMs": {
-        "avg": 1.03,
-        "median": 1,
-        "p95": 1.3,
-        "p99": 1.4,
-        "worst": 1.4,
+        "avg": 0.69,
+        "median": 0.7,
+        "p95": 1,
+        "p99": 1,
+        "worst": 1,
         "samples": 35
       },
       "framingMs": {
-        "avg": 0.03,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.2,
-        "worst": 0.2,
-        "samples": 35
-      },
-      "renderMs": {
-        "avg": 3.41,
-        "median": 3.3,
-        "p95": 4.3,
-        "p99": 4.3,
-        "worst": 4.3,
-        "samples": 35
-      }
-    }
-  },
-  "1P_FACE_30FPS": {
-    "id": "1P_FACE_30FPS",
-    "name": "1P Face Only @ 30 FPS",
-    "type": "REAL HARDWARE",
-    "people": 1,
-    "targetFps": 30,
-    "fps": 24.9,
-    "rafFrequencyHz": 57.9,
-    "totalFramesMeasured": 35,
-    "scheduler": {
-      "rendered": 18,
-      "skipped": 17,
-      "skipRatio": 48.6
-    },
-    "windowSamples": 35,
-    "buckets": {
-      "over16ms": 20,
-      "over33ms": 0,
-      "over50ms": 0,
-      "over100ms": 0,
-      "pctOver16ms": 57.1,
-      "pctOver33ms": 0,
-      "pctOver50ms": 0,
-      "pctOver100ms": 0
-    },
-    "stats": {
-      "totalFrameMs": {
-        "avg": 17.13,
-        "median": 17.2,
-        "p95": 19.7,
-        "p99": 19.9,
-        "worst": 19.9,
-        "samples": 35
-      },
-      "frameIntervalMs": {
-        "avg": 40.12,
-        "median": 38.97,
-        "p95": 46.5,
-        "p99": 46.5,
-        "worst": 46.5,
-        "samples": 18
-      },
-      "pacingErrorMs": {
-        "avg": 3.49,
-        "median": 0,
-        "p95": 12.9,
-        "p99": 13.17,
-        "worst": 13.17,
-        "samples": 35
-      },
-      "faceMs": {
-        "avg": 14.86,
-        "median": 15,
-        "p95": 18.4,
-        "p99": 18.9,
-        "worst": 18.9,
-        "samples": 35
-      },
-      "poseMs": {
         "avg": 0,
         "median": 0,
         "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "handsMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "trackingMs": {
-        "avg": 0.04,
-        "median": 0,
-        "p95": 0.2,
-        "p99": 0.2,
-        "worst": 0.2,
-        "samples": 35
-      },
-      "assignmentMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "avatarUpdateMs": {
-        "avg": 0.01,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "expressionMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "bodyRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "handRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "physicsMs": {
-        "avg": 0.35,
-        "median": 0.5,
-        "p95": 1.1,
-        "p99": 1.6,
-        "worst": 1.6,
-        "samples": 35
-      },
-      "framingMs": {
-        "avg": 0.01,
-        "median": 0,
-        "p95": 0.1,
         "p99": 0.1,
         "worst": 0.1,
         "samples": 35
       },
       "renderMs": {
-        "avg": 1.81,
-        "median": 3,
-        "p95": 4.3,
-        "p99": 4.8,
-        "worst": 4.8,
+        "avg": 2.13,
+        "median": 2,
+        "p95": 2.8,
+        "p99": 3.4,
+        "worst": 3.4,
         "samples": 35
       }
     }
   },
-  "1P_30FPS": {
-    "id": "1P_30FPS",
-    "name": "1P Full Pipeline @ 30 FPS",
+  "1P_FULL": {
+    "id": "1P_FULL",
+    "name": "1P Full Pipeline (Baseline)",
     "type": "REAL HARDWARE",
     "people": 1,
-    "targetFps": 30,
-    "fps": 17,
-    "rafFrequencyHz": 21.7,
+    "targetFps": 60,
+    "scheduled": false,
+    "inferenceTelemetry": null,
+    "fps": 25.5,
+    "rafFrequencyHz": 25.1,
     "totalFramesMeasured": 35,
     "scheduler": {
       "rendered": 35,
@@ -766,653 +328,61 @@
     },
     "stats": {
       "totalFrameMs": {
-        "avg": 46.15,
-        "median": 45.8,
-        "p95": 50.9,
-        "p99": 51.7,
-        "worst": 51.7,
+        "avg": 39.54,
+        "median": 38.2,
+        "p95": 59.1,
+        "p99": 59.8,
+        "worst": 59.8,
         "samples": 35
       },
       "frameIntervalMs": {
-        "avg": 58.69,
-        "median": 57.47,
-        "p95": 78.73,
-        "p99": 81.03,
-        "worst": 81.03,
+        "avg": 39.21,
+        "median": 38.5,
+        "p95": 59.4,
+        "p99": 60.1,
+        "worst": 60.1,
         "samples": 35
       },
       "pacingErrorMs": {
-        "avg": 25.35,
-        "median": 24.13,
-        "p95": 45.4,
-        "p99": 47.7,
-        "worst": 47.7,
+        "avg": 22.54,
+        "median": 21.83,
+        "p95": 42.73,
+        "p99": 43.43,
+        "worst": 43.43,
         "samples": 35
       },
       "faceMs": {
-        "avg": 16.53,
-        "median": 16.5,
-        "p95": 18.4,
-        "p99": 18.5,
-        "worst": 18.5,
+        "avg": 13.35,
+        "median": 13.2,
+        "p95": 13.9,
+        "p99": 23.4,
+        "worst": 23.4,
         "samples": 35
       },
       "poseMs": {
-        "avg": 7.55,
-        "median": 7.4,
-        "p95": 9.4,
-        "p99": 9.6,
-        "worst": 9.6,
+        "avg": 6.72,
+        "median": 6.4,
+        "p95": 10,
+        "p99": 11.2,
+        "worst": 11.2,
         "samples": 35
       },
       "handsMs": {
-        "avg": 17.94,
-        "median": 17.9,
-        "p95": 19.3,
-        "p99": 20.4,
-        "worst": 20.4,
-        "samples": 35
-      },
-      "trackingMs": {
-        "avg": 0.04,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "assignmentMs": {
-        "avg": 0.02,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "avatarUpdateMs": {
-        "avg": 0.04,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.2,
-        "worst": 0.2,
-        "samples": 35
-      },
-      "expressionMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "bodyRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "handRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "physicsMs": {
-        "avg": 0.65,
-        "median": 0.6,
-        "p95": 0.9,
-        "p99": 1,
-        "worst": 1,
-        "samples": 35
-      },
-      "framingMs": {
-        "avg": 0.01,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "renderMs": {
-        "avg": 3.3,
-        "median": 3.2,
-        "p95": 4.4,
-        "p99": 4.7,
-        "worst": 4.7,
-        "samples": 35
-      }
-    }
-  },
-  "1P_45FPS": {
-    "id": "1P_45FPS",
-    "name": "1P Full Pipeline @ 45 FPS",
-    "type": "REAL HARDWARE",
-    "people": 1,
-    "targetFps": 45,
-    "fps": 20.3,
-    "rafFrequencyHz": 22.1,
-    "totalFramesMeasured": 35,
-    "scheduler": {
-      "rendered": 35,
-      "skipped": 0,
-      "skipRatio": 0
-    },
-    "windowSamples": 35,
-    "buckets": {
-      "over16ms": 35,
-      "over33ms": 35,
-      "over50ms": 0,
-      "over100ms": 0,
-      "pctOver16ms": 100,
-      "pctOver33ms": 100,
-      "pctOver50ms": 0,
-      "pctOver100ms": 0
-    },
-    "stats": {
-      "totalFrameMs": {
-        "avg": 45.19,
-        "median": 45.4,
-        "p95": 47.8,
-        "p99": 48.1,
-        "worst": 48.1,
-        "samples": 35
-      },
-      "frameIntervalMs": {
-        "avg": 49.15,
-        "median": 45.8,
-        "p95": 68.78,
-        "p99": 70.48,
-        "worst": 70.48,
-        "samples": 35
-      },
-      "pacingErrorMs": {
-        "avg": 26.93,
-        "median": 23.58,
-        "p95": 46.56,
-        "p99": 48.26,
-        "worst": 48.26,
-        "samples": 35
-      },
-      "faceMs": {
-        "avg": 16.02,
+        "avg": 16.6,
         "median": 15.9,
-        "p95": 18.1,
-        "p99": 18.2,
-        "worst": 18.2,
-        "samples": 35
-      },
-      "poseMs": {
-        "avg": 7.42,
-        "median": 7.4,
-        "p95": 8.8,
-        "p99": 9,
-        "worst": 9,
-        "samples": 35
-      },
-      "handsMs": {
-        "avg": 17.53,
-        "median": 17.5,
-        "p95": 18.7,
-        "p99": 19,
-        "worst": 19,
+        "p95": 23.1,
+        "p99": 29.9,
+        "worst": 29.9,
         "samples": 35
       },
       "trackingMs": {
         "avg": 0.04,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "assignmentMs": {
-        "avg": 0.02,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "avatarUpdateMs": {
-        "avg": 0.05,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.2,
-        "worst": 0.2,
-        "samples": 35
-      },
-      "expressionMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "bodyRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "handRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "physicsMs": {
-        "avg": 0.68,
-        "median": 0.6,
-        "p95": 1,
-        "p99": 1.1,
-        "worst": 1.1,
-        "samples": 35
-      },
-      "framingMs": {
-        "avg": 0.01,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "renderMs": {
-        "avg": 3.36,
-        "median": 3.3,
-        "p95": 4.1,
-        "p99": 4.3,
-        "worst": 4.3,
-        "samples": 35
-      }
-    }
-  },
-  "1P_60FPS": {
-    "id": "1P_60FPS",
-    "name": "1P Full Pipeline @ 60 FPS",
-    "type": "REAL HARDWARE",
-    "people": 1,
-    "targetFps": 60,
-    "fps": 22.2,
-    "rafFrequencyHz": 21.8,
-    "totalFramesMeasured": 35,
-    "scheduler": {
-      "rendered": 35,
-      "skipped": 0,
-      "skipRatio": 0
-    },
-    "windowSamples": 35,
-    "buckets": {
-      "over16ms": 35,
-      "over33ms": 35,
-      "over50ms": 0,
-      "over100ms": 0,
-      "pctOver16ms": 100,
-      "pctOver33ms": 100,
-      "pctOver50ms": 0,
-      "pctOver100ms": 0
-    },
-    "stats": {
-      "totalFrameMs": {
-        "avg": 45.5,
-        "median": 45.2,
-        "p95": 49.1,
-        "p99": 49.1,
-        "worst": 49.1,
-        "samples": 35
-      },
-      "frameIntervalMs": {
-        "avg": 45.13,
-        "median": 45.5,
-        "p95": 49.4,
-        "p99": 51.6,
-        "worst": 51.6,
-        "samples": 35
-      },
-      "pacingErrorMs": {
-        "avg": 28.47,
-        "median": 28.83,
-        "p95": 32.73,
-        "p99": 34.93,
-        "worst": 34.93,
-        "samples": 35
-      },
-      "faceMs": {
-        "avg": 16.09,
-        "median": 16.1,
-        "p95": 17.5,
-        "p99": 17.7,
-        "worst": 17.7,
-        "samples": 35
-      },
-      "poseMs": {
-        "avg": 7.59,
-        "median": 7.5,
-        "p95": 9,
-        "p99": 9.3,
-        "worst": 9.3,
-        "samples": 35
-      },
-      "handsMs": {
-        "avg": 17.69,
-        "median": 17.6,
-        "p95": 19,
-        "p99": 20.4,
-        "worst": 20.4,
-        "samples": 35
-      },
-      "trackingMs": {
-        "avg": 0.04,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "assignmentMs": {
-        "avg": 0.04,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.7,
-        "worst": 0.7,
-        "samples": 35
-      },
-      "avatarUpdateMs": {
-        "avg": 0.04,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "expressionMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "bodyRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "handRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "physicsMs": {
-        "avg": 0.7,
-        "median": 0.7,
-        "p95": 1,
-        "p99": 1,
-        "worst": 1,
-        "samples": 35
-      },
-      "framingMs": {
-        "avg": 0.01,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "renderMs": {
-        "avg": 3.23,
-        "median": 3.1,
-        "p95": 3.9,
-        "p99": 4.7,
-        "worst": 4.7,
-        "samples": 35
-      }
-    }
-  },
-  "2P_30FPS": {
-    "id": "2P_30FPS",
-    "name": "2P Multi-Person @ 30 FPS",
-    "type": "REAL HARDWARE",
-    "people": 2,
-    "targetFps": 30,
-    "fps": 17.5,
-    "rafFrequencyHz": 22.5,
-    "totalFramesMeasured": 35,
-    "scheduler": {
-      "rendered": 35,
-      "skipped": 0,
-      "skipRatio": 0
-    },
-    "windowSamples": 35,
-    "buckets": {
-      "over16ms": 35,
-      "over33ms": 35,
-      "over50ms": 0,
-      "over100ms": 0,
-      "pctOver16ms": 100,
-      "pctOver33ms": 100,
-      "pctOver50ms": 0,
-      "pctOver100ms": 0
-    },
-    "stats": {
-      "totalFrameMs": {
-        "avg": 43.95,
-        "median": 43.7,
-        "p95": 46.5,
-        "p99": 48.8,
-        "worst": 48.8,
-        "samples": 35
-      },
-      "frameIntervalMs": {
-        "avg": 57.22,
-        "median": 55.57,
-        "p95": 77.2,
-        "p99": 78.6,
-        "worst": 78.6,
-        "samples": 35
-      },
-      "pacingErrorMs": {
-        "avg": 23.89,
-        "median": 22.23,
-        "p95": 43.87,
-        "p99": 45.27,
-        "worst": 45.27,
-        "samples": 35
-      },
-      "faceMs": {
-        "avg": 19.93,
-        "median": 20,
-        "p95": 22.3,
-        "p99": 23.3,
-        "worst": 23.3,
-        "samples": 35
-      },
-      "poseMs": {
-        "avg": 7.52,
-        "median": 7.3,
-        "p95": 8.9,
-        "p99": 9,
-        "worst": 9,
-        "samples": 35
-      },
-      "handsMs": {
-        "avg": 12.09,
-        "median": 11.9,
-        "p95": 13.5,
-        "p99": 13.6,
-        "worst": 13.6,
-        "samples": 35
-      },
-      "trackingMs": {
-        "avg": 0.06,
-        "median": 0.1,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "assignmentMs": {
-        "avg": 0.02,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "avatarUpdateMs": {
-        "avg": 0.05,
         "median": 0,
         "p95": 0.2,
         "p99": 0.2,
         "worst": 0.2,
         "samples": 35
       },
-      "expressionMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "bodyRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "handRetargetMs": {
-        "avg": 0,
-        "median": 0,
-        "p95": 0,
-        "p99": 0,
-        "worst": 0,
-        "samples": 35
-      },
-      "physicsMs": {
-        "avg": 1.01,
-        "median": 1,
-        "p95": 1.4,
-        "p99": 1.6,
-        "worst": 1.6,
-        "samples": 35
-      },
-      "framingMs": {
-        "avg": 0.02,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
-        "samples": 35
-      },
-      "renderMs": {
-        "avg": 3.16,
-        "median": 3.1,
-        "p95": 4,
-        "p99": 4.1,
-        "worst": 4.1,
-        "samples": 35
-      }
-    }
-  },
-  "2P_45FPS": {
-    "id": "2P_45FPS",
-    "name": "2P Multi-Person @ 45 FPS",
-    "type": "REAL HARDWARE",
-    "people": 2,
-    "targetFps": 45,
-    "fps": 20.3,
-    "rafFrequencyHz": 21.8,
-    "totalFramesMeasured": 35,
-    "scheduler": {
-      "rendered": 35,
-      "skipped": 0,
-      "skipRatio": 0
-    },
-    "windowSamples": 35,
-    "buckets": {
-      "over16ms": 35,
-      "over33ms": 35,
-      "over50ms": 3,
-      "over100ms": 0,
-      "pctOver16ms": 100,
-      "pctOver33ms": 100,
-      "pctOver50ms": 8.6,
-      "pctOver100ms": 0
-    },
-    "stats": {
-      "totalFrameMs": {
-        "avg": 45.79,
-        "median": 44.6,
-        "p95": 56.8,
-        "p99": 57.1,
-        "worst": 57.1,
-        "samples": 35
-      },
-      "frameIntervalMs": {
-        "avg": 49.31,
-        "median": 45.4,
-        "p95": 68.58,
-        "p99": 70.98,
-        "worst": 70.98,
-        "samples": 35
-      },
-      "pacingErrorMs": {
-        "avg": 27.09,
-        "median": 23.18,
-        "p95": 46.36,
-        "p99": 48.76,
-        "worst": 48.76,
-        "samples": 35
-      },
-      "faceMs": {
-        "avg": 20.43,
-        "median": 20,
-        "p95": 23.2,
-        "p99": 25.9,
-        "worst": 25.9,
-        "samples": 35
-      },
-      "poseMs": {
-        "avg": 8.01,
-        "median": 7.7,
-        "p95": 9.6,
-        "p99": 12,
-        "worst": 12,
-        "samples": 35
-      },
-      "handsMs": {
-        "avg": 12.94,
-        "median": 12.6,
-        "p95": 17.2,
-        "p99": 17.3,
-        "worst": 17.3,
-        "samples": 35
-      },
-      "trackingMs": {
-        "avg": 0.05,
-        "median": 0,
-        "p95": 0.1,
-        "p99": 0.2,
-        "worst": 0.2,
-        "samples": 35
-      },
       "assignmentMs": {
         "avg": 0.03,
         "median": 0,
@@ -1422,11 +392,11 @@
         "samples": 35
       },
       "avatarUpdateMs": {
-        "avg": 0.05,
-        "median": 0.1,
+        "avg": 0.04,
+        "median": 0,
         "p95": 0.1,
-        "p99": 0.1,
-        "worst": 0.1,
+        "p99": 0.2,
+        "worst": 0.2,
         "samples": 35
       },
       "expressionMs": {
@@ -1454,11 +424,11 @@
         "samples": 35
       },
       "physicsMs": {
-        "avg": 1.04,
-        "median": 1,
-        "p95": 1.3,
-        "p99": 1.6,
-        "worst": 1.6,
+        "avg": 0.64,
+        "median": 0.6,
+        "p95": 1.2,
+        "p99": 1.4,
+        "worst": 1.4,
         "samples": 35
       },
       "framingMs": {
@@ -1470,23 +440,25 @@
         "samples": 35
       },
       "renderMs": {
-        "avg": 3.16,
-        "median": 3.1,
-        "p95": 3.7,
-        "p99": 3.8,
-        "worst": 3.8,
+        "avg": 2.05,
+        "median": 2,
+        "p95": 2.6,
+        "p99": 3.6,
+        "worst": 3.6,
         "samples": 35
       }
     }
   },
-  "2P_60FPS": {
-    "id": "2P_60FPS",
-    "name": "2P Multi-Person @ 60 FPS",
+  "2P_FULL": {
+    "id": "2P_FULL",
+    "name": "2P Multi-Person (Baseline)",
     "type": "REAL HARDWARE",
     "people": 2,
     "targetFps": 60,
-    "fps": 24.5,
-    "rafFrequencyHz": 24,
+    "scheduled": false,
+    "inferenceTelemetry": null,
+    "fps": 25,
+    "rafFrequencyHz": 24.5,
     "totalFramesMeasured": 35,
     "scheduler": {
       "rendered": 35,
@@ -1506,63 +478,63 @@
     },
     "stats": {
       "totalFrameMs": {
-        "avg": 41.37,
-        "median": 41.1,
-        "p95": 44.1,
-        "p99": 46.2,
-        "worst": 46.2,
+        "avg": 40.44,
+        "median": 40.3,
+        "p95": 42.8,
+        "p99": 43.1,
+        "worst": 43.1,
         "samples": 35
       },
       "frameIntervalMs": {
-        "avg": 40.81,
-        "median": 41.3,
-        "p95": 43.9,
-        "p99": 44.5,
-        "worst": 44.5,
+        "avg": 40.05,
+        "median": 40.5,
+        "p95": 43,
+        "p99": 43.4,
+        "worst": 43.4,
         "samples": 35
       },
       "pacingErrorMs": {
-        "avg": 24.14,
-        "median": 24.63,
-        "p95": 27.23,
-        "p99": 27.83,
-        "worst": 27.83,
+        "avg": 23.38,
+        "median": 23.83,
+        "p95": 26.33,
+        "p99": 26.73,
+        "worst": 26.73,
         "samples": 35
       },
       "faceMs": {
-        "avg": 18.88,
-        "median": 19,
-        "p95": 21.2,
-        "p99": 22.6,
-        "worst": 22.6,
+        "avg": 18.35,
+        "median": 18.2,
+        "p95": 19.3,
+        "p99": 20,
+        "worst": 20,
         "samples": 35
       },
       "poseMs": {
-        "avg": 7.05,
-        "median": 7,
-        "p95": 8.4,
-        "p99": 8.4,
-        "worst": 8.4,
+        "avg": 6.53,
+        "median": 6.5,
+        "p95": 7.2,
+        "p99": 7.2,
+        "worst": 7.2,
         "samples": 35
       },
       "handsMs": {
-        "avg": 11.07,
+        "avg": 10.94,
         "median": 10.9,
-        "p95": 12.3,
-        "p99": 12.6,
-        "worst": 12.6,
+        "p95": 11.8,
+        "p99": 11.9,
+        "worst": 11.9,
         "samples": 35
       },
       "trackingMs": {
-        "avg": 0.07,
-        "median": 0.1,
+        "avg": 0.03,
+        "median": 0,
         "p95": 0.1,
         "p99": 0.2,
         "worst": 0.2,
         "samples": 35
       },
       "assignmentMs": {
-        "avg": 0.02,
+        "avg": 0.04,
         "median": 0,
         "p95": 0.1,
         "p99": 0.1,
@@ -1570,8 +542,8 @@
         "samples": 35
       },
       "avatarUpdateMs": {
-        "avg": 0.03,
-        "median": 0,
+        "avg": 0.05,
+        "median": 0.1,
         "p95": 0.1,
         "p99": 0.1,
         "worst": 0.1,
@@ -1603,10 +575,160 @@
       },
       "physicsMs": {
         "avg": 0.98,
-        "median": 0.9,
-        "p95": 1.3,
-        "p99": 1.3,
-        "worst": 1.3,
+        "median": 1,
+        "p95": 1.1,
+        "p99": 1.4,
+        "worst": 1.4,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.3,
+        "worst": 0.3,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 3.41,
+        "median": 3.3,
+        "p95": 4.2,
+        "p99": 4.2,
+        "worst": 4.2,
+        "samples": 35
+      }
+    }
+  },
+  "1P_FACE_30FPS": {
+    "id": "1P_FACE_30FPS",
+    "name": "1P Face Only @ 30 FPS",
+    "type": "REAL HARDWARE",
+    "people": 1,
+    "targetFps": 30,
+    "scheduled": false,
+    "inferenceTelemetry": null,
+    "fps": 27.3,
+    "rafFrequencyHz": 66.8,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 16,
+      "skipped": 19,
+      "skipRatio": 54.3
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 2,
+      "over33ms": 0,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 5.7,
+      "pctOver33ms": 0,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 14.93,
+        "median": 15.3,
+        "p95": 16.7,
+        "p99": 18.7,
+        "worst": 18.7,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 36.59,
+        "median": 36.17,
+        "p95": 43.5,
+        "p99": 43.5,
+        "worst": 43.5,
+        "samples": 16
+      },
+      "pacingErrorMs": {
+        "avg": 1.49,
+        "median": 0,
+        "p95": 8.4,
+        "p99": 10.17,
+        "worst": 10.17,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 13.05,
+        "median": 12.8,
+        "p95": 15.9,
+        "p99": 15.9,
+        "worst": 15.9,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.04,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.02,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.25,
+        "median": 0,
+        "p95": 0.7,
+        "p99": 0.7,
+        "worst": 0.7,
         "samples": 35
       },
       "framingMs": {
@@ -1618,11 +740,2080 @@
         "samples": 35
       },
       "renderMs": {
-        "avg": 3.19,
-        "median": 3.1,
+        "avg": 1.53,
+        "median": 0,
         "p95": 3.7,
+        "p99": 4.1,
+        "worst": 4.1,
+        "samples": 35
+      }
+    }
+  },
+  "1P_30FPS": {
+    "id": "1P_30FPS",
+    "name": "1P Full Pipeline @ 30 FPS",
+    "type": "REAL HARDWARE",
+    "people": 1,
+    "targetFps": 30,
+    "scheduled": false,
+    "inferenceTelemetry": null,
+    "fps": 17.9,
+    "rafFrequencyHz": 24.2,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 35,
+      "skipped": 0,
+      "skipRatio": 0
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 35,
+      "over33ms": 35,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 100,
+      "pctOver33ms": 100,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 41.31,
+        "median": 41.1,
+        "p95": 45.4,
+        "p99": 46.7,
+        "worst": 46.7,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 55.79,
+        "median": 55.43,
+        "p95": 74.77,
+        "p99": 75.2,
+        "worst": 75.2,
+        "samples": 35
+      },
+      "pacingErrorMs": {
+        "avg": 22.45,
+        "median": 22.1,
+        "p95": 41.43,
+        "p99": 41.87,
+        "worst": 41.87,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 14.72,
+        "median": 14.7,
+        "p95": 16.1,
+        "p99": 16.6,
+        "worst": 16.6,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 6.46,
+        "median": 6.4,
+        "p95": 7.6,
+        "p99": 7.6,
+        "worst": 7.6,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 16.01,
+        "median": 15.9,
+        "p95": 17.4,
+        "p99": 17.7,
+        "worst": 17.7,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.05,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.04,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.61,
+        "median": 0.6,
+        "p95": 0.9,
+        "p99": 1.1,
+        "worst": 1.1,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 3.33,
+        "median": 3.3,
+        "p95": 4.2,
         "p99": 4.5,
         "worst": 4.5,
+        "samples": 35
+      }
+    }
+  },
+  "1P_45FPS": {
+    "id": "1P_45FPS",
+    "name": "1P Full Pipeline @ 45 FPS",
+    "type": "REAL HARDWARE",
+    "people": 1,
+    "targetFps": 45,
+    "scheduled": false,
+    "inferenceTelemetry": null,
+    "fps": 20.3,
+    "rafFrequencyHz": 24.7,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 35,
+      "skipped": 0,
+      "skipRatio": 0
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 35,
+      "over33ms": 35,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 100,
+      "pctOver33ms": 100,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 40.37,
+        "median": 40.2,
+        "p95": 42.8,
+        "p99": 43.1,
+        "worst": 43.1,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 49.16,
+        "median": 43.4,
+        "p95": 61.98,
+        "p99": 62.08,
+        "worst": 62.08,
+        "samples": 35
+      },
+      "pacingErrorMs": {
+        "avg": 26.94,
+        "median": 21.18,
+        "p95": 39.76,
+        "p99": 39.86,
+        "worst": 39.86,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 14.62,
+        "median": 14.6,
+        "p95": 16.2,
+        "p99": 16.2,
+        "worst": 16.2,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 6.27,
+        "median": 6.2,
+        "p95": 6.9,
+        "p99": 7,
+        "worst": 7,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 15.48,
+        "median": 15.3,
+        "p95": 16.7,
+        "p99": 17.2,
+        "worst": 17.2,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.04,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.61,
+        "median": 0.6,
+        "p95": 0.8,
+        "p99": 0.9,
+        "worst": 0.9,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 3.22,
+        "median": 3.2,
+        "p95": 3.8,
+        "p99": 3.9,
+        "worst": 3.9,
+        "samples": 35
+      }
+    }
+  },
+  "1P_60FPS": {
+    "id": "1P_60FPS",
+    "name": "1P Full Pipeline @ 60 FPS",
+    "type": "REAL HARDWARE",
+    "people": 1,
+    "targetFps": 60,
+    "scheduled": false,
+    "inferenceTelemetry": null,
+    "fps": 25,
+    "rafFrequencyHz": 24.5,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 35,
+      "skipped": 0,
+      "skipRatio": 0
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 35,
+      "over33ms": 35,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 100,
+      "pctOver33ms": 100,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 40.33,
+        "median": 40.2,
+        "p95": 42.9,
+        "p99": 43.5,
+        "worst": 43.5,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 40.05,
+        "median": 40.4,
+        "p95": 43.8,
+        "p99": 48.3,
+        "worst": 48.3,
+        "samples": 35
+      },
+      "pacingErrorMs": {
+        "avg": 23.39,
+        "median": 23.73,
+        "p95": 27.13,
+        "p99": 31.63,
+        "worst": 31.63,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 14.58,
+        "median": 14.7,
+        "p95": 15.6,
+        "p99": 15.8,
+        "worst": 15.8,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 6.25,
+        "median": 6.2,
+        "p95": 7,
+        "p99": 7.2,
+        "worst": 7.2,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 15.59,
+        "median": 15.2,
+        "p95": 17.4,
+        "p99": 17.6,
+        "worst": 17.6,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.05,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.02,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.2,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.58,
+        "median": 0.6,
+        "p95": 0.7,
+        "p99": 0.7,
+        "worst": 0.7,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.02,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 3.15,
+        "median": 3.1,
+        "p95": 3.6,
+        "p99": 3.7,
+        "worst": 3.7,
+        "samples": 35
+      }
+    }
+  },
+  "2P_30FPS": {
+    "id": "2P_30FPS",
+    "name": "2P Multi-Person @ 30 FPS",
+    "type": "REAL HARDWARE",
+    "people": 2,
+    "targetFps": 30,
+    "scheduled": false,
+    "inferenceTelemetry": null,
+    "fps": 18.8,
+    "rafFrequencyHz": 25.3,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 35,
+      "skipped": 0,
+      "skipRatio": 0
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 35,
+      "over33ms": 35,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 100,
+      "pctOver33ms": 100,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 39.26,
+        "median": 39.3,
+        "p95": 40.5,
+        "p99": 40.8,
+        "worst": 40.8,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 53.27,
+        "median": 52.93,
+        "p95": 72,
+        "p99": 73.13,
+        "worst": 73.13,
+        "samples": 35
+      },
+      "pacingErrorMs": {
+        "avg": 19.93,
+        "median": 19.6,
+        "p95": 38.67,
+        "p99": 39.8,
+        "worst": 39.8,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 18.16,
+        "median": 18.1,
+        "p95": 19.3,
+        "p99": 19.4,
+        "worst": 19.4,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 6.33,
+        "median": 6.3,
+        "p95": 6.9,
+        "p99": 6.9,
+        "worst": 6.9,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 10.43,
+        "median": 10.4,
+        "p95": 11.2,
+        "p99": 11.2,
+        "worst": 11.2,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.05,
+        "median": 0.1,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.2,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.06,
+        "median": 0.1,
+        "p95": 0.2,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.91,
+        "median": 0.9,
+        "p95": 1.1,
+        "p99": 1.1,
+        "worst": 1.1,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.02,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 3.22,
+        "median": 3.2,
+        "p95": 3.9,
+        "p99": 4,
+        "worst": 4,
+        "samples": 35
+      }
+    }
+  },
+  "2P_45FPS": {
+    "id": "2P_45FPS",
+    "name": "2P Multi-Person @ 45 FPS",
+    "type": "REAL HARDWARE",
+    "people": 2,
+    "targetFps": 45,
+    "scheduled": false,
+    "inferenceTelemetry": null,
+    "fps": 21,
+    "rafFrequencyHz": 25.1,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 35,
+      "skipped": 0,
+      "skipRatio": 0
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 35,
+      "over33ms": 35,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 100,
+      "pctOver33ms": 100,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 39.42,
+        "median": 39.5,
+        "p95": 40.7,
+        "p99": 40.8,
+        "worst": 40.8,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 47.7,
+        "median": 41,
+        "p95": 58.58,
+        "p99": 58.88,
+        "worst": 58.88,
+        "samples": 35
+      },
+      "pacingErrorMs": {
+        "avg": 25.47,
+        "median": 18.78,
+        "p95": 36.36,
+        "p99": 36.66,
+        "worst": 36.66,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 18.21,
+        "median": 18,
+        "p95": 19.4,
+        "p99": 19.6,
+        "worst": 19.6,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 6.49,
+        "median": 6.5,
+        "p95": 7.1,
+        "p99": 7.2,
+        "worst": 7.2,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 10.5,
+        "median": 10.5,
+        "p95": 11.2,
+        "p99": 11.4,
+        "worst": 11.4,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.04,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.06,
+        "median": 0.1,
+        "p95": 0.2,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.87,
+        "median": 0.8,
+        "p95": 1.1,
+        "p99": 1.2,
+        "worst": 1.2,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 3.13,
+        "median": 3.1,
+        "p95": 3.6,
+        "p99": 3.7,
+        "worst": 3.7,
+        "samples": 35
+      }
+    }
+  },
+  "2P_60FPS": {
+    "id": "2P_60FPS",
+    "name": "2P Multi-Person @ 60 FPS",
+    "type": "REAL HARDWARE",
+    "people": 2,
+    "targetFps": 60,
+    "scheduled": false,
+    "inferenceTelemetry": null,
+    "fps": 25.2,
+    "rafFrequencyHz": 24.7,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 35,
+      "skipped": 0,
+      "skipRatio": 0
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 35,
+      "over33ms": 35,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 100,
+      "pctOver33ms": 100,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 40.07,
+        "median": 40,
+        "p95": 44,
+        "p99": 45.6,
+        "worst": 45.6,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 39.66,
+        "median": 40.2,
+        "p95": 44.2,
+        "p99": 45.8,
+        "worst": 45.8,
+        "samples": 35
+      },
+      "pacingErrorMs": {
+        "avg": 23,
+        "median": 23.53,
+        "p95": 27.53,
+        "p99": 29.13,
+        "worst": 29.13,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 18.53,
+        "median": 18.5,
+        "p95": 19.9,
+        "p99": 21.2,
+        "worst": 21.2,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 6.61,
+        "median": 6.5,
+        "p95": 7.5,
+        "p99": 7.5,
+        "worst": 7.5,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 10.69,
+        "median": 10.6,
+        "p95": 12.6,
+        "p99": 13.5,
+        "worst": 13.5,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.05,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.05,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.86,
+        "median": 0.8,
+        "p95": 1.4,
+        "p99": 1.4,
+        "worst": 1.4,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.02,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 3.18,
+        "median": 3.2,
+        "p95": 3.9,
+        "p99": 4.1,
+        "worst": 4.1,
+        "samples": 35
+      }
+    }
+  },
+  "1P_SCHED_30FPS": {
+    "id": "1P_SCHED_30FPS",
+    "name": "1P Full Scheduled @ 30 FPS",
+    "type": "PHASE 3.1 SCHED",
+    "people": 1,
+    "targetFps": 30,
+    "scheduled": true,
+    "inferenceTelemetry": {
+      "faceCadenceHz": 35,
+      "poseCadenceHz": 18,
+      "handCadenceHz": 2,
+      "faceAgeMs": 20.5,
+      "poseAgeMs": 20.5,
+      "handAgeMs": 327.6,
+      "isFaceStale": false,
+      "isPoseStale": false,
+      "isHandStale": false,
+      "globalHandPresence": "ABSENT",
+      "handGatingReason": "all_wrists_absent",
+      "totalFaceCalls": 35,
+      "totalPoseCalls": 18,
+      "totalHandCalls": 2,
+      "skippedHandCount": 1,
+      "concurrencyDropCount": 0
+    },
+    "fps": 23.6,
+    "rafFrequencyHz": 50.4,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 21,
+      "skipped": 14,
+      "skipRatio": 40
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 24,
+      "over33ms": 0,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 68.6,
+      "pctOver33ms": 0,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 20.1,
+        "median": 20.4,
+        "p95": 30.3,
+        "p99": 33,
+        "worst": 33,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 42.41,
+        "median": 42.87,
+        "p95": 50.73,
+        "p99": 56.2,
+        "worst": 56.2,
+        "samples": 21
+      },
+      "pacingErrorMs": {
+        "avg": 5.45,
+        "median": 0,
+        "p95": 17.4,
+        "p99": 22.87,
+        "worst": 22.87,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 13.34,
+        "median": 14.2,
+        "p95": 15.7,
+        "p99": 15.9,
+        "worst": 15.9,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 3.33,
+        "median": 6,
+        "p95": 6.9,
+        "p99": 7,
+        "worst": 7,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 0.97,
+        "median": 0,
+        "p95": 15.9,
+        "p99": 17.9,
+        "worst": 17.9,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.04,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.34,
+        "median": 0.5,
+        "p95": 0.7,
+        "p99": 0.7,
+        "worst": 0.7,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 1.96,
+        "median": 3,
+        "p95": 3.6,
+        "p99": 3.7,
+        "worst": 3.7,
+        "samples": 35
+      }
+    }
+  },
+  "1P_SCHED_45FPS": {
+    "id": "1P_SCHED_45FPS",
+    "name": "1P Full Scheduled @ 45 FPS",
+    "type": "PHASE 3.1 SCHED",
+    "people": 1,
+    "targetFps": 45,
+    "scheduled": true,
+    "inferenceTelemetry": {
+      "faceCadenceHz": 35,
+      "poseCadenceHz": 18,
+      "handCadenceHz": 3,
+      "faceAgeMs": 25.2,
+      "poseAgeMs": 25.2,
+      "handAgeMs": 61.8,
+      "isFaceStale": false,
+      "isPoseStale": false,
+      "isHandStale": false,
+      "globalHandPresence": "ABSENT",
+      "handGatingReason": "all_wrists_absent",
+      "totalFaceCalls": 35,
+      "totalPoseCalls": 18,
+      "totalHandCalls": 3,
+      "skippedHandCount": 1,
+      "concurrencyDropCount": 0
+    },
+    "fps": 30.6,
+    "rafFrequencyHz": 43.9,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 34,
+      "skipped": 1,
+      "skipRatio": 2.9
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 34,
+      "over33ms": 3,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 97.1,
+      "pctOver33ms": 8.6,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 22.91,
+        "median": 23.9,
+        "p95": 36.3,
+        "p99": 37.3,
+        "worst": 37.3,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 32.73,
+        "median": 33.49,
+        "p95": 48.39,
+        "p99": 48.72,
+        "worst": 48.72,
+        "samples": 34
+      },
+      "pacingErrorMs": {
+        "avg": 10.21,
+        "median": 11.12,
+        "p95": 26.17,
+        "p99": 26.5,
+        "worst": 26.5,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 14.33,
+        "median": 14.4,
+        "p95": 15.4,
+        "p99": 15.4,
+        "worst": 15.4,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 3.19,
+        "median": 5.8,
+        "p95": 6.7,
+        "p99": 6.8,
+        "worst": 6.8,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 1.51,
+        "median": 0,
+        "p95": 18.4,
+        "p99": 18.5,
+        "worst": 18.5,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.05,
+        "median": 0.1,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.02,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.53,
+        "median": 0.5,
+        "p95": 0.7,
+        "p99": 0.9,
+        "worst": 0.9,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 3.17,
+        "median": 3.2,
+        "p95": 3.8,
+        "p99": 4.5,
+        "worst": 4.5,
+        "samples": 35
+      }
+    }
+  },
+  "1P_SCHED_60FPS": {
+    "id": "1P_SCHED_60FPS",
+    "name": "1P Full Scheduled @ 60 FPS",
+    "type": "PHASE 3.1 SCHED",
+    "people": 1,
+    "targetFps": 60,
+    "scheduled": true,
+    "inferenceTelemetry": {
+      "faceCadenceHz": 35,
+      "poseCadenceHz": 18,
+      "handCadenceHz": 3,
+      "faceAgeMs": 24.2,
+      "poseAgeMs": 24.2,
+      "handAgeMs": 58.7,
+      "isFaceStale": false,
+      "isPoseStale": false,
+      "isHandStale": false,
+      "globalHandPresence": "ABSENT",
+      "handGatingReason": "all_wrists_absent",
+      "totalFaceCalls": 35,
+      "totalPoseCalls": 18,
+      "totalHandCalls": 3,
+      "skippedHandCount": 3,
+      "concurrencyDropCount": 0
+    },
+    "fps": 33.5,
+    "rafFrequencyHz": 41.6,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 35,
+      "skipped": 0,
+      "skipRatio": 0
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 35,
+      "over33ms": 2,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 100,
+      "pctOver33ms": 5.7,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 23.83,
+        "median": 24.4,
+        "p95": 34.2,
+        "p99": 39.4,
+        "worst": 39.4,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 29.84,
+        "median": 28,
+        "p95": 43.63,
+        "p99": 50.03,
+        "worst": 50.03,
+        "samples": 35
+      },
+      "pacingErrorMs": {
+        "avg": 13.18,
+        "median": 11.33,
+        "p95": 26.97,
+        "p99": 33.37,
+        "worst": 33.37,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 14.88,
+        "median": 14.8,
+        "p95": 16.2,
+        "p99": 22.2,
+        "worst": 22.2,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 3.35,
+        "median": 6,
+        "p95": 7.1,
+        "p99": 7.3,
+        "worst": 7.3,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 1.45,
+        "median": 0,
+        "p95": 16.4,
+        "p99": 18.9,
+        "worst": 18.9,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.05,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.02,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.59,
+        "median": 0.6,
+        "p95": 0.7,
+        "p99": 1.1,
+        "worst": 1.1,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 3.39,
+        "median": 3.2,
+        "p95": 4.3,
+        "p99": 4.5,
+        "worst": 4.5,
+        "samples": 35
+      }
+    }
+  },
+  "2P_SCHED_30FPS": {
+    "id": "2P_SCHED_30FPS",
+    "name": "2P Full Scheduled @ 30 FPS",
+    "type": "PHASE 3.1 SCHED",
+    "people": 2,
+    "targetFps": 30,
+    "scheduled": true,
+    "inferenceTelemetry": {
+      "faceCadenceHz": 35,
+      "poseCadenceHz": 18,
+      "handCadenceHz": 3,
+      "faceAgeMs": 32.7,
+      "poseAgeMs": 32.7,
+      "handAgeMs": 66.8,
+      "isFaceStale": false,
+      "isPoseStale": false,
+      "isHandStale": false,
+      "globalHandPresence": "ABSENT",
+      "handGatingReason": "all_wrists_absent",
+      "totalFaceCalls": 35,
+      "totalPoseCalls": 18,
+      "totalHandCalls": 3,
+      "skippedHandCount": 3,
+      "concurrencyDropCount": 0
+    },
+    "fps": 23.8,
+    "rafFrequencyHz": 41,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 26,
+      "skipped": 9,
+      "skipRatio": 25.7
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 35,
+      "over33ms": 2,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 100,
+      "pctOver33ms": 5.7,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 24.56,
+        "median": 24.4,
+        "p95": 33.9,
+        "p99": 34.8,
+        "worst": 34.8,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 41.96,
+        "median": 39.7,
+        "p95": 54.23,
+        "p99": 56.1,
+        "worst": 56.1,
+        "samples": 26
+      },
+      "pacingErrorMs": {
+        "avg": 6.41,
+        "median": 3.6,
+        "p95": 20.9,
+        "p99": 22.77,
+        "worst": 22.77,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 17.05,
+        "median": 17.6,
+        "p95": 18.6,
+        "p99": 18.9,
+        "worst": 18.9,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 3.45,
+        "median": 6.1,
+        "p95": 6.9,
+        "p99": 11.1,
+        "worst": 11.1,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 1.02,
+        "median": 0,
+        "p95": 12.2,
+        "p99": 13,
+        "worst": 13,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.02,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.65,
+        "median": 0.8,
+        "p95": 1,
+        "p99": 1.1,
+        "worst": 1.1,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.02,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 2.25,
+        "median": 2.9,
+        "p95": 3.4,
+        "p99": 3.4,
+        "worst": 3.4,
+        "samples": 35
+      }
+    }
+  },
+  "2P_SCHED_45FPS": {
+    "id": "2P_SCHED_45FPS",
+    "name": "2P Full Scheduled @ 45 FPS",
+    "type": "PHASE 3.1 SCHED",
+    "people": 2,
+    "targetFps": 45,
+    "scheduled": true,
+    "inferenceTelemetry": {
+      "faceCadenceHz": 35,
+      "poseCadenceHz": 18,
+      "handCadenceHz": 3,
+      "faceAgeMs": 28.7,
+      "poseAgeMs": 28.7,
+      "handAgeMs": 169,
+      "isFaceStale": false,
+      "isPoseStale": false,
+      "isHandStale": false,
+      "globalHandPresence": "ABSENT",
+      "handGatingReason": "all_wrists_absent",
+      "totalFaceCalls": 35,
+      "totalPoseCalls": 18,
+      "totalHandCalls": 3,
+      "skippedHandCount": 2,
+      "concurrencyDropCount": 0
+    },
+    "fps": 27.9,
+    "rafFrequencyHz": 37.1,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 35,
+      "skipped": 0,
+      "skipRatio": 0
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 35,
+      "over33ms": 2,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 100,
+      "pctOver33ms": 5.7,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 27,
+        "median": 28.6,
+        "p95": 35,
+        "p99": 35.7,
+        "worst": 35.7,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 35.89,
+        "median": 36.93,
+        "p95": 48.09,
+        "p99": 50.53,
+        "worst": 50.53,
+        "samples": 35
+      },
+      "pacingErrorMs": {
+        "avg": 13.67,
+        "median": 14.71,
+        "p95": 25.87,
+        "p99": 28.31,
+        "worst": 28.31,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 18.54,
+        "median": 18.6,
+        "p95": 19.3,
+        "p99": 19.5,
+        "worst": 19.5,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 3.38,
+        "median": 6.1,
+        "p95": 7,
+        "p99": 7.1,
+        "worst": 7.1,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 1.05,
+        "median": 0,
+        "p95": 12.5,
+        "p99": 13.5,
+        "worst": 13.5,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.02,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.05,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.87,
+        "median": 0.8,
+        "p95": 1,
+        "p99": 1.4,
+        "worst": 1.4,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 2.98,
+        "median": 2.9,
+        "p95": 3.4,
+        "p99": 3.5,
+        "worst": 3.5,
+        "samples": 35
+      }
+    }
+  },
+  "2P_SCHED_60FPS": {
+    "id": "2P_SCHED_60FPS",
+    "name": "2P Full Scheduled @ 60 FPS",
+    "type": "PHASE 3.1 SCHED",
+    "people": 2,
+    "targetFps": 60,
+    "scheduled": true,
+    "inferenceTelemetry": {
+      "faceCadenceHz": 35,
+      "poseCadenceHz": 18,
+      "handCadenceHz": 3,
+      "faceAgeMs": 28.3,
+      "poseAgeMs": 28.3,
+      "handAgeMs": 165.1,
+      "isFaceStale": false,
+      "isPoseStale": false,
+      "isHandStale": false,
+      "globalHandPresence": "ABSENT",
+      "handGatingReason": "all_wrists_absent",
+      "totalFaceCalls": 35,
+      "totalPoseCalls": 18,
+      "totalHandCalls": 3,
+      "skippedHandCount": 1,
+      "concurrencyDropCount": 0
+    },
+    "fps": 32.2,
+    "rafFrequencyHz": 38.2,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 35,
+      "skipped": 0,
+      "skipRatio": 0
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 35,
+      "over33ms": 2,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 100,
+      "pctOver33ms": 5.7,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 26.21,
+        "median": 28,
+        "p95": 34.6,
+        "p99": 34.7,
+        "worst": 34.7,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 31.04,
+        "median": 33.13,
+        "p95": 45.13,
+        "p99": 45.27,
+        "worst": 45.27,
+        "samples": 35
+      },
+      "pacingErrorMs": {
+        "avg": 14.38,
+        "median": 16.47,
+        "p95": 28.47,
+        "p99": 28.6,
+        "worst": 28.6,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 17.96,
+        "median": 17.9,
+        "p95": 18.9,
+        "p99": 19,
+        "worst": 19,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 3.25,
+        "median": 5.9,
+        "p95": 6.7,
+        "p99": 7,
+        "worst": 7,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 1.02,
+        "median": 0,
+        "p95": 12.3,
+        "p99": 12.7,
+        "worst": 12.7,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.05,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.05,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.87,
+        "median": 0.8,
+        "p95": 1.1,
+        "p99": 1.2,
+        "worst": 1.2,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.2,
+        "worst": 0.2,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 2.95,
+        "median": 2.9,
+        "p95": 3.3,
+        "p99": 3.3,
+        "worst": 3.3,
+        "samples": 35
+      }
+    }
+  },
+  "1P_HANDS_GATED": {
+    "id": "1P_HANDS_GATED",
+    "name": "1P Hands Absent (Gated) @ 60 FPS",
+    "type": "PHASE 3.1 GATED",
+    "people": 1,
+    "targetFps": 60,
+    "scheduled": true,
+    "inferenceTelemetry": {
+      "faceCadenceHz": 35,
+      "poseCadenceHz": 18,
+      "handCadenceHz": 3,
+      "faceAgeMs": 24.9,
+      "poseAgeMs": 24.9,
+      "handAgeMs": 49.2,
+      "isFaceStale": false,
+      "isPoseStale": false,
+      "isHandStale": false,
+      "globalHandPresence": "ABSENT",
+      "handGatingReason": "all_wrists_absent",
+      "totalFaceCalls": 35,
+      "totalPoseCalls": 18,
+      "totalHandCalls": 3,
+      "skippedHandCount": 1,
+      "concurrencyDropCount": 0
+    },
+    "fps": 36.8,
+    "rafFrequencyHz": 45.8,
+    "totalFramesMeasured": 35,
+    "scheduler": {
+      "rendered": 35,
+      "skipped": 0,
+      "skipRatio": 0
+    },
+    "windowSamples": 35,
+    "buckets": {
+      "over16ms": 34,
+      "over33ms": 0,
+      "over50ms": 0,
+      "over100ms": 0,
+      "pctOver16ms": 97.1,
+      "pctOver33ms": 0,
+      "pctOver50ms": 0,
+      "pctOver100ms": 0
+    },
+    "stats": {
+      "totalFrameMs": {
+        "avg": 21.84,
+        "median": 23.8,
+        "p95": 25.4,
+        "p99": 26.2,
+        "worst": 26.2,
+        "samples": 35
+      },
+      "frameIntervalMs": {
+        "avg": 27.14,
+        "median": 26.73,
+        "p95": 37.3,
+        "p99": 40.67,
+        "worst": 40.67,
+        "samples": 35
+      },
+      "pacingErrorMs": {
+        "avg": 10.48,
+        "median": 10.07,
+        "p95": 20.63,
+        "p99": 24,
+        "worst": 24,
+        "samples": 35
+      },
+      "faceMs": {
+        "avg": 14.31,
+        "median": 14.3,
+        "p95": 15.1,
+        "p99": 15.1,
+        "worst": 15.1,
+        "samples": 35
+      },
+      "poseMs": {
+        "avg": 3.27,
+        "median": 6,
+        "p95": 6.7,
+        "p99": 7.6,
+        "worst": 7.6,
+        "samples": 35
+      },
+      "handsMs": {
+        "avg": 0.54,
+        "median": 0,
+        "p95": 6.4,
+        "p99": 6.6,
+        "worst": 6.6,
+        "samples": 35
+      },
+      "trackingMs": {
+        "avg": 0.03,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "assignmentMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "avatarUpdateMs": {
+        "avg": 0.04,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "expressionMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "bodyRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "handRetargetMs": {
+        "avg": 0,
+        "median": 0,
+        "p95": 0,
+        "p99": 0,
+        "worst": 0,
+        "samples": 35
+      },
+      "physicsMs": {
+        "avg": 0.57,
+        "median": 0.6,
+        "p95": 0.7,
+        "p99": 0.7,
+        "worst": 0.7,
+        "samples": 35
+      },
+      "framingMs": {
+        "avg": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "p99": 0.1,
+        "worst": 0.1,
+        "samples": 35
+      },
+      "renderMs": {
+        "avg": 3.02,
+        "median": 3,
+        "p95": 3.4,
+        "p99": 3.6,
+        "worst": 3.6,
         "samples": 35
       }
     }

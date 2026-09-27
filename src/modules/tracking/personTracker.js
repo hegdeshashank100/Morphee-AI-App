@@ -46,6 +46,10 @@ export class TrackedPerson {
     this.face = null;
     this.pose = null;
     this.hands = [];
+    this.lastHandSeenMs = timestampMs;
+    this.handsStale = false;
+    this.lastPoseSeenMs = timestampMs;
+    this.poseStale = false;
   }
 
   /**
@@ -457,7 +461,12 @@ export class PersonTracker {
   _associatePoses(bodyResult) {
     if (!bodyResult) return;
     if (bodyResult.isPoseSkipped === true) {
-      // Pose inference was skipped on this frame by adaptive scheduling; preserve existing poses
+      // Pose inference was skipped on this frame by adaptive scheduling; check staleness
+      for (const track of this.tracks.values()) {
+        if (this.lastTimestampMs - (track.lastPoseSeenMs || 0) > 1000) {
+          track.poseStale = true;
+        }
+      }
       return;
     }
 
@@ -511,8 +520,11 @@ export class PersonTracker {
           landmarks: matchedPose.landmarks,
           worldLandmarks: matchedPose.worldLandmarks
         };
+        track.lastPoseSeenMs = this.lastTimestampMs;
+        track.poseStale = false;
       } else if (track.state !== 'COASTING' || track.missedFrames > 5) {
         track.pose = null;
+        track.poseStale = true;
       }
     }
   }
@@ -529,8 +541,13 @@ export class PersonTracker {
     // Check if hand inference was skipped on this frame by adaptive scheduling
     const isHandSkipped = bodyResult.isHandSkipped === true || bodyResult.hands === undefined;
 
-    // When hand inference is skipped, preserve existing cached hands on tracks
+    // When hand inference is skipped, preserve existing cached hands on tracks with bounded freshness
     if (isHandSkipped) {
+      for (const track of this.tracks.values()) {
+        if (this.lastTimestampMs - (track.lastHandSeenMs || 0) > 500) {
+          track.handsStale = true;
+        }
+      }
       return;
     }
 
@@ -542,6 +559,7 @@ export class PersonTracker {
       for (const track of activeTracks) {
         if (track.state !== 'COASTING' || track.missedFrames > 5) {
           track.hands = [];
+          track.handsStale = true;
         }
       }
       return;
@@ -566,6 +584,8 @@ export class PersonTracker {
           score: hand.score
         });
       }
+      soloTrack.lastHandSeenMs = this.lastTimestampMs;
+      soloTrack.handsStale = false;
       return;
     }
 
@@ -620,6 +640,8 @@ export class PersonTracker {
           wrist: hand.wrist,
           score: hand.score
         });
+        bestTrack.lastHandSeenMs = this.lastTimestampMs;
+        bestTrack.handsStale = false;
       }
     }
   }

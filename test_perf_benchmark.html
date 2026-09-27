@@ -102,6 +102,7 @@
     import { PerformanceManager } from './src/modules/performance/performanceManager.js';
     import { detectGPU } from './src/modules/gpuDetect.js';
     import { RenderScheduler } from './src/modules/core/renderScheduler.js';
+    import { InferenceScheduler } from './src/modules/core/inferenceScheduler.js';
 
     const stageCanvas = document.getElementById('stageCanvas');
     const feedCanvas = document.getElementById('feedCanvas');
@@ -118,7 +119,7 @@
     }
 
     // Prepare a realistic 640x480 frame for MediaPipe vision processing
-    function renderRealisticFeedFrame(ctx, count = 1) {
+    function renderRealisticFeedFrame(ctx, count = 1, handsAbsent = false) {
       ctx.fillStyle = '#1a202c';
       ctx.fillRect(0, 0, 640, 480);
 
@@ -157,12 +158,14 @@
         ctx.closePath();
         ctx.fill();
 
-        // Hands / Forearms
-        ctx.fillStyle = '#f6ad55';
-        ctx.beginPath();
-        ctx.arc(cx - 70, cy + 120, 16, 0, Math.PI * 2);
-        ctx.arc(cx + 70, cy + 120, 16, 0, Math.PI * 2);
-        ctx.fill();
+        // Hands / Forearms (omitted when testing hand-absent gating)
+        if (!handsAbsent) {
+          ctx.fillStyle = '#f6ad55';
+          ctx.beginPath();
+          ctx.arc(cx - 70, cy + 120, 16, 0, Math.PI * 2);
+          ctx.arc(cx + 70, cy + 120, 16, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
 
@@ -201,19 +204,28 @@
 
       const scenarios = [
         // Phase 1 Baseline Reference Scenarios (60 FPS Uncapped target)
-        { id: '1P_FACE', name: '1P Face Only (Baseline)', type: 'REAL HARDWARE', people: 1, face: true, pose: false, hands: false, targetFps: 60, frames: 35 },
-        { id: '1P_POSE', name: '1P Face + Pose (Baseline)', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: false, targetFps: 60, frames: 35 },
-        { id: '1P_FULL', name: '1P Full Pipeline (Baseline)', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: true, targetFps: 60, frames: 35 },
-        { id: '2P_FULL', name: '2P Multi-Person (Baseline)', type: 'REAL HARDWARE', people: 2, face: true, pose: true, hands: true, targetFps: 60, frames: 35 },
+        { id: '1P_FACE', name: '1P Face Only (Baseline)', type: 'REAL HARDWARE', people: 1, face: true, pose: false, hands: false, targetFps: 60, scheduled: false, frames: 35 },
+        { id: '1P_POSE', name: '1P Face + Pose (Baseline)', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: false, targetFps: 60, scheduled: false, frames: 35 },
+        { id: '1P_FULL', name: '1P Full Pipeline (Baseline)', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: true, targetFps: 60, scheduled: false, frames: 35 },
+        { id: '2P_FULL', name: '2P Multi-Person (Baseline)', type: 'REAL HARDWARE', people: 2, face: true, pose: true, hands: true, targetFps: 60, scheduled: false, frames: 35 },
 
         // Phase 2 Configured Pacing Scenarios
-        { id: '1P_FACE_30FPS', name: '1P Face Only @ 30 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: false, hands: false, targetFps: 30, frames: 35 },
-        { id: '1P_30FPS', name: '1P Full Pipeline @ 30 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: true, targetFps: 30, frames: 35 },
-        { id: '1P_45FPS', name: '1P Full Pipeline @ 45 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: true, targetFps: 45, frames: 35 },
-        { id: '1P_60FPS', name: '1P Full Pipeline @ 60 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: true, targetFps: 60, frames: 35 },
-        { id: '2P_30FPS', name: '2P Multi-Person @ 30 FPS', type: 'REAL HARDWARE', people: 2, face: true, pose: true, hands: true, targetFps: 30, frames: 35 },
-        { id: '2P_45FPS', name: '2P Multi-Person @ 45 FPS', type: 'REAL HARDWARE', people: 2, face: true, pose: true, hands: true, targetFps: 45, frames: 35 },
-        { id: '2P_60FPS', name: '2P Multi-Person @ 60 FPS', type: 'REAL HARDWARE', people: 2, face: true, pose: true, hands: true, targetFps: 60, frames: 35 },
+        { id: '1P_FACE_30FPS', name: '1P Face Only @ 30 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: false, hands: false, targetFps: 30, scheduled: false, frames: 35 },
+        { id: '1P_30FPS', name: '1P Full Pipeline @ 30 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: true, targetFps: 30, scheduled: false, frames: 35 },
+        { id: '1P_45FPS', name: '1P Full Pipeline @ 45 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: true, targetFps: 45, scheduled: false, frames: 35 },
+        { id: '1P_60FPS', name: '1P Full Pipeline @ 60 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: true, targetFps: 60, scheduled: false, frames: 35 },
+        { id: '2P_30FPS', name: '2P Multi-Person @ 30 FPS', type: 'REAL HARDWARE', people: 2, face: true, pose: true, hands: true, targetFps: 30, scheduled: false, frames: 35 },
+        { id: '2P_45FPS', name: '2P Multi-Person @ 45 FPS', type: 'REAL HARDWARE', people: 2, face: true, pose: true, hands: true, targetFps: 45, scheduled: false, frames: 35 },
+        { id: '2P_60FPS', name: '2P Multi-Person @ 60 FPS', type: 'REAL HARDWARE', people: 2, face: true, pose: true, hands: true, targetFps: 60, scheduled: false, frames: 35 },
+
+        // Phase 3.1 Inference-Scheduled & Hand-Gated Scenarios
+        { id: '1P_SCHED_30FPS', name: '1P Full Scheduled @ 30 FPS', type: 'PHASE 3.1 SCHED', people: 1, face: true, pose: true, hands: true, targetFps: 30, scheduled: true, frames: 35 },
+        { id: '1P_SCHED_45FPS', name: '1P Full Scheduled @ 45 FPS', type: 'PHASE 3.1 SCHED', people: 1, face: true, pose: true, hands: true, targetFps: 45, scheduled: true, frames: 35 },
+        { id: '1P_SCHED_60FPS', name: '1P Full Scheduled @ 60 FPS', type: 'PHASE 3.1 SCHED', people: 1, face: true, pose: true, hands: true, targetFps: 60, scheduled: true, frames: 35 },
+        { id: '2P_SCHED_30FPS', name: '2P Full Scheduled @ 30 FPS', type: 'PHASE 3.1 SCHED', people: 2, face: true, pose: true, hands: true, targetFps: 30, scheduled: true, frames: 35 },
+        { id: '2P_SCHED_45FPS', name: '2P Full Scheduled @ 45 FPS', type: 'PHASE 3.1 SCHED', people: 2, face: true, pose: true, hands: true, targetFps: 45, scheduled: true, frames: 35 },
+        { id: '2P_SCHED_60FPS', name: '2P Full Scheduled @ 60 FPS', type: 'PHASE 3.1 SCHED', people: 2, face: true, pose: true, hands: true, targetFps: 60, scheduled: true, frames: 35 },
+        { id: '1P_HANDS_GATED', name: '1P Hands Absent (Gated) @ 60 FPS', type: 'PHASE 3.1 GATED', people: 1, face: true, pose: true, hands: true, handsAbsent: true, targetFps: 60, scheduled: true, frames: 35 },
 
         // Untested Scenarios (Physical Humans Requirement)
         { id: '4P_STRESS', name: '4P Multi-Person @ 60 FPS', type: 'UNTESTED', people: 4, face: true, pose: true, hands: true, targetFps: 60, frames: 0 },
@@ -258,7 +270,11 @@
           stageManager.addTrackAvatar(2, avatar2);
         }
 
-        renderRealisticFeedFrame(feedCtx, sc.people);
+        renderRealisticFeedFrame(feedCtx, sc.people, sc.handsAbsent);
+
+        const inferSched = sc.scheduled ? new InferenceScheduler({ targetFps: sc.targetFps }) : null;
+        let lastFaceResult = { faces: [], blendshapes: [], transformationMatrices: [], count: 0 };
+        let lastBodyResult = { poses: [], hands: [], poseCount: 0, handCount: 0 };
 
         // Warm-up frames to eliminate initial WASM JIT & shader compilation spikes
         const WARMUP_COUNT = 5;
@@ -279,28 +295,67 @@
           const now = performance.now();
           profiler.startFrame();
 
-          // 1. Real MediaPipe Face Inference
           let faceInferMs = 0;
-          let faceResult = { faces: [], blendshapes: [], transformationMatrices: [], count: 0 };
-          if (sc.face) {
+          let poseInferMs = 0;
+          let handInferMs = 0;
+          let runFace = sc.face;
+          let runPose = sc.pose;
+          let runHands = sc.hands;
+          let isHandSkipped = false;
+          let isPoseSkipped = false;
+
+          if (sc.scheduled && inferSched) {
+            const currentTracks = Array.from(personTracker.tracks.values());
+            const sched = inferSched.getSchedule(now, {
+              isNewCameraFrame: true,
+              bodyTracking: sc.pose,
+              handTracking: sc.hands,
+              trackedPersons: currentTracks
+            });
+            runFace = sc.face && sched.face;
+            runPose = sc.pose && sched.pose;
+            runHands = sc.hands && sched.hands;
+            isHandSkipped = sched.isHandSkipped;
+            isPoseSkipped = sched.isPoseSkipped;
+          }
+
+          // 1. Real MediaPipe Face Inference
+          let faceResult = lastFaceResult;
+          if (runFace) {
             const t0 = performance.now();
             faceResult = tracker.detect(feedCanvas, now);
             faceInferMs = tracker.lastInferMs || (performance.now() - t0);
+            lastFaceResult = faceResult;
+            if (sc.scheduled && inferSched) inferSched.recordFaceResult(now, faceResult, faceInferMs);
           }
 
           // 2. Real MediaPipe Pose & Hand Inference
-          let poseInferMs = 0;
-          let handInferMs = 0;
-          let bodyResult = { poses: [], hands: [], poseCount: 0, handCount: 0 };
-          if (sc.pose || sc.hands) {
+          let bodyResult = lastBodyResult;
+          if (runPose || runHands) {
             const t0 = performance.now();
-            bodyResult = bodyTracker.detect(feedCanvas, now, {
-              runPose: sc.pose,
-              runHands: sc.hands
+            const rawBody = bodyTracker.detect(feedCanvas, now, {
+              runPose: runPose,
+              runHands: runHands
             });
-            poseInferMs = bodyResult.poseInferMs || 0;
-            handInferMs = bodyResult.handInferMs || 0;
+            poseInferMs = rawBody.poseInferMs || 0;
+            handInferMs = rawBody.handInferMs || 0;
+            if (runPose) {
+              bodyResult.poses = rawBody.poses;
+              bodyResult.poseCount = rawBody.poseCount;
+              bodyResult.pose = rawBody.pose;
+              if (sc.scheduled && inferSched) inferSched.recordPoseResult(now, rawBody, poseInferMs);
+            }
+            if (runHands) {
+              bodyResult.hands = rawBody.hands;
+              bodyResult.handCount = rawBody.handCount;
+              bodyResult.handsRaw = rawBody.handsRaw;
+              if (sc.scheduled && inferSched) inferSched.recordHandResult(now, rawBody, handInferMs);
+            }
           }
+
+          bodyResult.isHandSkipped = isHandSkipped;
+          bodyResult.isPoseSkipped = isPoseSkipped;
+          lastBodyResult = bodyResult;
 
           // 3. Real PersonTracker Correlation (runs every frame)
           const tTrack0 = performance.now();
@@ -332,8 +387,10 @@
                 if (av && av.isLoaded) {
                   if (p.face) av.updateFace(p.face, { smoothingAlpha: 0.45, headPoseEnabled: true });
                   if (p.pose) av.updatePose(p.pose, { alpha: 0.45 });
-                  if (p.hands && p.hands.length) {
+                  if (p.hands && p.hands.length && !p.handsStale) {
                     av.applyHands(p.hands, p.pose?.landmarks, p.pose?.worldLandmarks, 0.45);
+                  } else {
+                    av.relaxHands(0.2);
                   }
                 }
               }
@@ -373,12 +430,15 @@
         }
 
         const summary = profiler.getSummary();
+        const schedTelem = inferSched ? inferSched.getTelemetry() : null;
         results[sc.id] = {
           id: sc.id,
           name: sc.name,
           type: sc.type,
           people: sc.people,
           targetFps: sc.targetFps,
+          scheduled: !!sc.scheduled,
+          inferenceTelemetry: schedTelem,
           ...summary
         };
         log(`${sc.name}: Target: ${sc.targetFps}, Achieved Render FPS: ${summary.fps}, Skipped: ${summary.scheduler.skipped}, Total Frame: ${summary.stats.totalFrameMs.avg}ms (P95: ${summary.stats.totalFrameMs.p95}ms)`);

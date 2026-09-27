@@ -103,6 +103,12 @@ export class VrmRenderer {
     }
   }
 
+  relaxHands(alpha = 0.15) {
+    if (this.stageManager.primaryAvatar) {
+      this.stageManager.primaryAvatar.relaxHands(alpha);
+    }
+  }
+
   setInfluence(name, value) {
     if (this.stageManager.primaryAvatar) {
       this.stageManager.primaryAvatar.setInfluence(name, value);
