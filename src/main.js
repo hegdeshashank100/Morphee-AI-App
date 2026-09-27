@@ -1297,7 +1297,8 @@ function loop() {
   // Record performance metrics in PerformanceManager
   const schedTelem = renderScheduler.getTelemetry();
   const instFps = dtFrame > 0 ? (1000 / dtFrame) : 60;
-  const effectiveFps = schedTelem.renderFps > 0 ? schedTelem.renderFps : instFps;
+  const currentRenderFps = schedTelem.actualRenderFps > 0 ? schedTelem.actualRenderFps : (schedTelem.renderFps > 0 ? schedTelem.renderFps : instFps);
+  const effectiveFps = currentRenderFps;
 
   performanceManager.recordMetrics({
     fps: effectiveFps,
@@ -1322,7 +1323,7 @@ function loop() {
   if (shouldUpdateDOM) {
     lastTelemetryUpdateMs = now;
     mInfer.textContent = totalInferMs.toFixed(1) + ' ms';
-    const displayFps = schedTelem.renderFps > 0 ? schedTelem.renderFps : telem.actualFps;
+    const displayFps = schedTelem.actualRenderFps > 0 ? schedTelem.actualRenderFps : (schedTelem.renderFps > 0 ? schedTelem.renderFps : telem.actualFps);
     fpsPill.textContent = `${displayFps.toFixed(1)} FPS`;
     if (mRenderFps) mRenderFps.textContent = displayFps.toFixed(0);
     if (mTier) mTier.textContent = `${telem.mode === 'AUTO' ? 'AUTO · ' : ''}${telem.tier}`;
@@ -1394,7 +1395,7 @@ function loop() {
       trackIdSwitches: lastTrackingOutput?.diagnostics?.trackIdSwitches ?? 0,
       avatarIdSwitches: avatarAssignmentManager?.avatarIdSwitches ?? 0,
       inferenceLatencyMs: totalInferMs,
-      renderFps: schedTelem.renderFps > 0 ? schedTelem.renderFps : telem.actualFps,
+      renderFps: schedTelem.actualRenderFps > 0 ? schedTelem.actualRenderFps : (schedTelem.renderFps > 0 ? schedTelem.renderFps : telem.actualFps),
       targetFps: renderScheduler.targetFps,
       rafFrequencyHz: schedTelem.rafFrequencyHz,
       schedulerSkippedFrames: renderScheduler.skippedFrames,

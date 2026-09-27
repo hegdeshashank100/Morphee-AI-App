@@ -180,6 +180,7 @@ export class RenderScheduler {
       targetFps: this._targetFps,
       targetIntervalMs: Number(this._targetInterval.toFixed(2)),
       actualRenderFps: renderFps,
+      renderFps: renderFps,
       actualRenderIntervalMs: Number(avgRenderDt.toFixed(2)),
       rafFrequencyHz: rafHz,
       totalRafCallbacks: this._totalRafCallbacks,

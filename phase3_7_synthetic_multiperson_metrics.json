@@ -1,0 +1,94 @@
+{
+  "benchmarkType": "SYNTHETIC_SIMULATION",
+  "date": "2026-09-27T13:26:39.801Z",
+  "results": {
+    "1P": {
+      "personCount": 1,
+      "framesProcessed": 500,
+      "trackingMs": {
+        "mean": 0.017,
+        "p50": 0.009,
+        "p95": 0.034,
+        "p99": 0.173
+      },
+      "assignmentMs": {
+        "mean": 0.005,
+        "p50": 0.003,
+        "p95": 0.006,
+        "p99": 0.068
+      },
+      "collisions": 0,
+      "avatarSwitches": 0,
+      "schedulerStressFactor": 1,
+      "faceCadenceHz": 0,
+      "poseCadenceHz": 0,
+      "handCadenceHz": 0
+    },
+    "2P": {
+      "personCount": 2,
+      "framesProcessed": 500,
+      "trackingMs": {
+        "mean": 0.02,
+        "p50": 0.015,
+        "p95": 0.032,
+        "p99": 0.145
+      },
+      "assignmentMs": {
+        "mean": 0.003,
+        "p50": 0.003,
+        "p95": 0.005,
+        "p99": 0.01
+      },
+      "collisions": 0,
+      "avatarSwitches": 0,
+      "schedulerStressFactor": 1.2,
+      "faceCadenceHz": 0,
+      "poseCadenceHz": 0,
+      "handCadenceHz": 0
+    },
+    "4P": {
+      "personCount": 4,
+      "framesProcessed": 500,
+      "trackingMs": {
+        "mean": 0.037,
+        "p50": 0.032,
+        "p95": 0.063,
+        "p99": 0.102
+      },
+      "assignmentMs": {
+        "mean": 0.004,
+        "p50": 0.003,
+        "p95": 0.007,
+        "p99": 0.012
+      },
+      "collisions": 0,
+      "avatarSwitches": 0,
+      "schedulerStressFactor": 1.5,
+      "faceCadenceHz": 0,
+      "poseCadenceHz": 0,
+      "handCadenceHz": 0
+    },
+    "8P": {
+      "personCount": 8,
+      "framesProcessed": 500,
+      "trackingMs": {
+        "mean": 0.09,
+        "p50": 0.079,
+        "p95": 0.125,
+        "p99": 0.313
+      },
+      "assignmentMs": {
+        "mean": 0.005,
+        "p50": 0.004,
+        "p95": 0.008,
+        "p99": 0.012
+      },
+      "collisions": 0,
+      "avatarSwitches": 0,
+      "schedulerStressFactor": 2.2,
+      "faceCadenceHz": 0,
+      "poseCadenceHz": 0,
+      "handCadenceHz": 0
+    }
+  }
+}
