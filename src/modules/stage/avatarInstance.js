@@ -111,6 +111,10 @@ export class AvatarInstance {
     this.stagePosition = new THREE.Vector3(0, 0, 0);
   }
 
+  get modelId() {
+    return this.id;
+  }
+
   get visible() {
     return this.vrm?.scene?.visible ?? false;
   }

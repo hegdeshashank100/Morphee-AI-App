@@ -229,10 +229,10 @@ export class SettingsManager {
 
     // Update bound DOM controls
     if (!options.skipDomSync) {
-      this._syncElementFor(key, value);
+      this._syncElementFor(key, value, options.sourceElement);
       if (key === 'performanceProfile' || key === 'quality') {
-        this._syncElementFor('performanceProfile', value);
-        this._syncElementFor('quality', value);
+        this._syncElementFor('performanceProfile', value, options.sourceElement);
+        this._syncElementFor('quality', value, options.sourceElement);
       }
     }
 
@@ -329,12 +329,12 @@ export class SettingsManager {
    * Synchronizes internal value to bound DOM element(s).
    * @private
    */
-  _syncElementFor(key, value) {
+  _syncElementFor(key, value, sourceElement = null) {
     const elements = this._boundElements.get(key);
     if (!elements) return;
 
     for (const el of elements) {
-      if (!el) continue;
+      if (!el || el === sourceElement) continue;
       if (el.type === 'checkbox') {
         if (el.checked !== Boolean(value)) {
           el.checked = Boolean(value);
@@ -384,7 +384,7 @@ export class SettingsManager {
       } else {
         val = el.value;
       }
-      this.set(key, val, { skipDomSync: true });
+      this.set(key, val, { sourceElement: el });
     };
 
     el.addEventListener(eventType, handler);

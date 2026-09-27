@@ -309,6 +309,9 @@ settingsManager.on('antiAliasing', (val) => {
 
 settingsManager.on('defaultAvatarId', (val) => {
   avatarAssignmentManager.setDefaultAvatarId(val);
+  if (currentModelId !== val) {
+    loadModel(val);
+  }
 });
 
 settingsManager.on('cameraDeviceId', async (val) => {
@@ -381,7 +384,9 @@ async function loadModel(modelDefOrId) {
     if (activeModelPill) activeModelPill.textContent = activeDef.name;
     currentModelId = result.avatar.id;
     avatarAssignmentManager.setDefaultAvatarId(currentModelId);
-    settingsManager.set('defaultAvatarId', currentModelId);
+    if (settingsManager.get('defaultAvatarId') !== currentModelId) {
+      settingsManager.set('defaultAvatarId', currentModelId);
+    }
 
     if (result.fallback) {
       showGalleryNotification(`Requested avatar failed to load. Safely fell back to default (${activeDef.name}).`, true);

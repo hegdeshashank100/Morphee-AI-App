@@ -1,6 +1,6 @@
 {
   "benchmarkType": "SYNTHETIC_SIMULATION",
-  "date": "2026-09-27T13:26:39.801Z",
+  "date": "2026-09-27T14:23:43.548Z",
   "results": {
     "1P": {
       "personCount": 1,
@@ -8,14 +8,14 @@
       "trackingMs": {
         "mean": 0.017,
         "p50": 0.009,
-        "p95": 0.034,
-        "p99": 0.173
+        "p95": 0.035,
+        "p99": 0.166
       },
       "assignmentMs": {
-        "mean": 0.005,
+        "mean": 0.004,
         "p50": 0.003,
         "p95": 0.006,
-        "p99": 0.068
+        "p99": 0.057
       },
       "collisions": 0,
       "avatarSwitches": 0,
@@ -28,16 +28,16 @@
       "personCount": 2,
       "framesProcessed": 500,
       "trackingMs": {
-        "mean": 0.02,
-        "p50": 0.015,
-        "p95": 0.032,
-        "p99": 0.145
+        "mean": 0.022,
+        "p50": 0.016,
+        "p95": 0.044,
+        "p99": 0.13
       },
       "assignmentMs": {
-        "mean": 0.003,
+        "mean": 0.004,
         "p50": 0.003,
-        "p95": 0.005,
-        "p99": 0.01
+        "p95": 0.007,
+        "p99": 0.041
       },
       "collisions": 0,
       "avatarSwitches": 0,
@@ -52,14 +52,14 @@
       "trackingMs": {
         "mean": 0.037,
         "p50": 0.032,
-        "p95": 0.063,
-        "p99": 0.102
+        "p95": 0.06,
+        "p99": 0.122
       },
       "assignmentMs": {
         "mean": 0.004,
         "p50": 0.003,
         "p95": 0.007,
-        "p99": 0.012
+        "p99": 0.014
       },
       "collisions": 0,
       "avatarSwitches": 0,
@@ -72,16 +72,16 @@
       "personCount": 8,
       "framesProcessed": 500,
       "trackingMs": {
-        "mean": 0.09,
-        "p50": 0.079,
-        "p95": 0.125,
-        "p99": 0.313
+        "mean": 0.096,
+        "p50": 0.084,
+        "p95": 0.123,
+        "p99": 0.383
       },
       "assignmentMs": {
-        "mean": 0.005,
+        "mean": 0.004,
         "p50": 0.004,
         "p95": 0.008,
-        "p99": 0.012
+        "p99": 0.013
       },
       "collisions": 0,
       "avatarSwitches": 0,

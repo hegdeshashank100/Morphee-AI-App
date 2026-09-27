@@ -40,7 +40,7 @@
     <div class="sidebar-tracking-controls">
       <div class="sidebar-toggle-row">
         <label for="trackingModeSelect">Mode</label>
-        <select id="trackingModeSelect" class="sidebar-select">
+        <select id="trackingModeSelect" class="sidebar-select" data-setting="trackingMode">
           <option value="auto" selected>Auto</option>
           <option value="multi">Multi</option>
           <option value="single">Single</option>
@@ -48,7 +48,7 @@
       </div>
       <div class="sidebar-toggle-row">
         <label for="maxPeopleSelect">Max People</label>
-        <select id="maxPeopleSelect" class="sidebar-select">
+        <select id="maxPeopleSelect" class="sidebar-select" data-setting="maxPeople">
           <option value="1">1</option>
           <option value="2">2</option>
           <option value="4" selected>4</option>
@@ -58,7 +58,7 @@
       </div>
       <div class="sidebar-toggle-row">
         <label for="targetFpsSelect">Target FPS</label>
-        <select id="targetFpsSelect" class="sidebar-select">
+        <select id="targetFpsSelect" class="sidebar-select" data-setting="targetFps">
           <option value="60" selected>60</option>
           <option value="45">45</option>
           <option value="30">30</option>
@@ -66,7 +66,7 @@
       </div>
       <div class="sidebar-toggle-row">
         <label for="perfModeSelect">Perf Profile</label>
-        <select id="perfModeSelect" class="sidebar-select">
+        <select id="perfModeSelect" class="sidebar-select" data-setting="performanceProfile">
           <option value="AUTO" selected>Auto</option>
           <option value="ULTRA">Ultra</option>
           <option value="HIGH">High</option>
@@ -76,11 +76,11 @@
       </div>
       <div class="sidebar-toggle-row">
         <label for="smoothRange">Smoothing</label>
-        <input type="range" id="smoothRange" min="0" max="90" value="55">
+        <input type="range" id="smoothRange" min="0" max="90" value="55" data-setting="smoothing">
       </div>
       <div class="sidebar-toggle-row">
         <label for="poseToggle">Head Pose</label>
-        <input type="checkbox" id="poseToggle" checked>
+        <input type="checkbox" id="poseToggle" checked data-setting="headPose">
       </div>
       <div class="sidebar-toggle-row">
         <label for="cameraSelectSidebar">Camera</label>
