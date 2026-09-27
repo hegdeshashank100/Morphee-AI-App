@@ -101,8 +101,7 @@ export class AssetManager {
         this._availabilityCache.set(resolvedUrl, exists);
         return exists;
       } catch {
-        this._availabilityCache.set(resolvedUrl, false);
-        return false;
+        // Fall through to browser fetch probe below
       }
     }
 

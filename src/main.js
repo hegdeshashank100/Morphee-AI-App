@@ -587,8 +587,14 @@ function handleWorkerResult(payload) {
     inferenceScheduler.recordHandResult(now, handResult, timing?.handInferMs || 0);
   }
 
+  const tTrack0 = performance.now();
   lastTrackingOutput = personTracker.update(lastFaceResult, lastBodyResult, timestampMs);
+  lastTrackingMs = performance.now() - tTrack0;
+
+  const tAssign0 = performance.now();
   const syncResult = avatarAssignmentManager.sync(lastTrackingOutput.trackedPersons);
+  lastAssignmentMs = performance.now() - tAssign0;
+
   handleAssignmentChanges(syncResult);
 }
 
@@ -900,6 +906,8 @@ function updateBlendshapeUI(categories) {
 let lastFaceResult = { faces: [], blendshapes: [], transformationMatrices: [] };
 let lastBodyResult = { poses: [], hands: [], poseCount: 0, handCount: 0 };
 let lastTrackingOutput = { trackedPersons: [], diagnostics: {} };
+let lastTrackingMs = 0;
+let lastAssignmentMs = 0;
 let lastLoopTimestamp = 0;
 let lastLoopVideoTime = -1;
 
@@ -907,6 +915,7 @@ let lastTelemetryUpdateMs = 0;
 
 function loop() {
   if (!running) return;
+  try {
   const now = performance.now();
   profiler.startFrame();
   const dtFrame = lastLoopTimestamp > 0 ? (now - lastLoopTimestamp) : 16.6;
@@ -1014,9 +1023,14 @@ function loop() {
     bodyResult.isPoseSkipped = schedule.isPoseSkipped;
     lastBodyResult = bodyResult;
 
-    tTrack0 = performance.now();
+    const tTrack0 = performance.now();
     lastTrackingOutput = personTracker.update(faceResult, bodyResult, now);
+    lastTrackingMs = performance.now() - tTrack0;
+
+    const tAssign0 = performance.now();
     const syncResult = avatarAssignmentManager.sync(lastTrackingOutput.trackedPersons);
+    lastAssignmentMs = performance.now() - tAssign0;
+
     handleAssignmentChanges(syncResult);
   }
 
@@ -1135,7 +1149,8 @@ function loop() {
     physicsMs = faceRenderer.stageManager?.lastPhysicsMs || 0;
   }
 
-  const trackingMs = performance.now() - tTrack0;
+  const trackingMs = lastTrackingMs;
+  const assignmentMs = lastAssignmentMs;
   const handCount = bodyResult.handCount || 0;
   const isHandSkipped = bodyResult.isHandSkipped === true;
   let handStatusText;
@@ -1291,8 +1306,13 @@ function loop() {
     renderMs: renderPassMs,
     totalFrameMs: performance.now() - now
   });
-
-  requestAnimationFrame(loop);
+  } catch (err) {
+    console.error('[Morphee AI] Error in frame loop:', err);
+  } finally {
+    if (running) {
+      requestAnimationFrame(loop);
+    }
+  }
 }
 
 startBtn.addEventListener('click', startCamera);
