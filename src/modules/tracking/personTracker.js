@@ -7,12 +7,109 @@
  *  - Spatial centroid distance & bounding box IoU
  *  - Velocity prediction (p_pred = p + v * dt)
  *  - Ambiguity & crossing shields (directional momentum preservation)
+ *  - Global optimal bipartite assignment (Kuhn-Munkres / Hungarian algorithm)
+ *  - Anatomical pose and hand slot association
+ *  - Anti-snapping reacquisition smoothing
  *  - Track state machine: INIT -> TRACKED -> COASTING -> REACQUIRED -> TERMINATED
  *
  * ABSOLUTE CONSTRAINTS:
  *  - Purely spatial/temporal tracking.
  *  - ZERO facial recognition, appearance classification, or biometric embeddings.
  */
+
+/**
+ * Rectangular Minimum-Cost Bipartite Matching (Kuhn-Munkres / Hungarian Algorithm).
+ * Solves optimal 1-to-1 assignment between rows (e.g. tracks) and columns (e.g. detections).
+ *
+ * @param {Array<Array<number>>} costMatrix - costMatrix[r][c] is cost of assigning row r to col c
+ * @param {number} [maxGatingCost=1.0] - Gating threshold (costs >= threshold are treated as unmatchable)
+ * @returns {Array<{ row: number, col: number, cost: number }>}
+ */
+export function minCostBipartiteMatching(costMatrix, maxGatingCost = 1.0) {
+  const numRows = costMatrix.length;
+  if (numRows === 0) return [];
+  const numCols = costMatrix[0].length;
+  if (numCols === 0) return [];
+
+  const n = Math.max(numRows, numCols);
+  const BIG = 1e6;
+
+  // Create square matrix of size n x n
+  const matrix = Array.from({ length: n }, (_, r) =>
+    Array.from({ length: n }, (_, c) => {
+      if (r < numRows && c < numCols) {
+        const val = costMatrix[r][c];
+        return (val !== Infinity && !isNaN(val) && val < maxGatingCost) ? val : BIG;
+      }
+      return BIG;
+    })
+  );
+
+  // Jonker-Volgenant / Kuhn-Munkres 1-based indexing
+  const u = new Float64Array(n + 1);
+  const v = new Float64Array(n + 1);
+  const p = new Int32Array(n + 1);
+  const way = new Int32Array(n + 1);
+
+  for (let i = 1; i <= n; i++) {
+    p[0] = i;
+    let j0 = 0;
+    const minv = new Float64Array(n + 1).fill(Infinity);
+    const used = new Uint8Array(n + 1);
+
+    do {
+      used[j0] = 1;
+      const i0 = p[j0];
+      let delta = Infinity;
+      let j1 = 0;
+
+      for (let j = 1; j <= n; j++) {
+        if (!used[j]) {
+          const cur = matrix[i0 - 1][j - 1] - u[i0] - v[j];
+          if (cur < minv[j]) {
+            minv[j] = cur;
+            way[j] = j0;
+          }
+          if (minv[j] < delta) {
+            delta = minv[j];
+            j1 = j;
+          }
+        }
+      }
+
+      for (let j = 0; j <= n; j++) {
+        if (used[j]) {
+          u[p[j]] += delta;
+          v[j] -= delta;
+        } else {
+          minv[j] -= delta;
+        }
+      }
+
+      j0 = j1;
+    } while (p[j0] !== 0);
+
+    do {
+      const j1 = way[j0];
+      p[j0] = p[j1];
+      j0 = j1;
+    } while (j0 !== 0);
+  }
+
+  // p[j] contains the row matched with column j (1-indexed)
+  const matches = [];
+  for (let j = 1; j <= numCols; j++) {
+    const r = p[j] - 1;
+    if (r >= 0 && r < numRows) {
+      const cost = costMatrix[r][j - 1];
+      if (cost !== Infinity && !isNaN(cost) && cost < maxGatingCost) {
+        matches.push({ row: r, col: j - 1, cost });
+      }
+    }
+  }
+
+  return matches;
+}
 
 export class TrackedPerson {
   /**
@@ -31,6 +128,8 @@ export class TrackedPerson {
     this.prevCentroid = { x: centroid.x, y: centroid.y };
     this.predictedCentroid = { x: centroid.x, y: centroid.y };
     this.velocity = { vx: 0, vy: 0 }; // Normalized units per second
+    this.speed = 0;
+    this.heading = 0;
     this.bbox = { ...bbox };
     this.scale = scale;
     
@@ -41,6 +140,9 @@ export class TrackedPerson {
     this.confidence = 1.0;
     this.createdAtMs = timestampMs;
     this.lastSeenMs = timestampMs;
+    this.reacquisitionSmoothingFrames = 0;
+    this.wasReacquired = false;
+    this.displacement = 0;
 
     // Associated detection data (per-frame)
     this.face = null;
@@ -72,21 +174,6 @@ export class TrackedPerson {
   update(detection, dtSec, timestampMs) {
     const dt = Math.min(Math.max(dtSec, 0.001), 0.5);
 
-    // Instantaneous velocity calculation
-    const instVx = (detection.centroid.x - this.centroid.x) / dt;
-    const instVy = (detection.centroid.y - this.centroid.y) / dt;
-
-    // Exponential Moving Average (EMA) smoothing for velocity (alpha = 0.45)
-    this.velocity.vx = this.velocity.vx * 0.55 + instVx * 0.45;
-    this.velocity.vy = this.velocity.vy * 0.55 + instVy * 0.45;
-
-    this.prevCentroid.x = this.centroid.x;
-    this.prevCentroid.y = this.centroid.y;
-    this.centroid.x = detection.centroid.x;
-    this.centroid.y = detection.centroid.y;
-    this.bbox = { ...detection.bbox };
-    this.scale = detection.scale;
-
     // State machine transitions
     let wasReacquired = false;
     if (this.state === 'INIT') {
@@ -94,9 +181,37 @@ export class TrackedPerson {
     } else if (this.state === 'COASTING') {
       this.state = 'REACQUIRED';
       wasReacquired = true;
+      this.reacquisitionSmoothingFrames = 2;
     } else if (this.state === 'REACQUIRED') {
       this.state = 'TRACKED';
     }
+
+    this.prevCentroid.x = this.centroid.x;
+    this.prevCentroid.y = this.centroid.y;
+
+    // Smooth coordinate transition on reacquisition to dampen visual avatar snapping
+    if (this.reacquisitionSmoothingFrames > 0) {
+      const alpha = (this.reacquisitionSmoothingFrames === 2) ? 0.70 : 0.90;
+      this.centroid.x = this.centroid.x * (1 - alpha) + detection.centroid.x * alpha;
+      this.centroid.y = this.centroid.y * (1 - alpha) + detection.centroid.y * alpha;
+      this.reacquisitionSmoothingFrames--;
+    } else {
+      this.centroid.x = detection.centroid.x;
+      this.centroid.y = detection.centroid.y;
+    }
+
+    // Instantaneous velocity calculation (based on physical movement)
+    const instVx = (detection.centroid.x - this.prevCentroid.x) / dt;
+    const instVy = (detection.centroid.y - this.prevCentroid.y) / dt;
+
+    // Exponential Moving Average (EMA) smoothing for velocity (alpha = 0.45)
+    this.velocity.vx = this.velocity.vx * 0.55 + instVx * 0.45;
+    this.velocity.vy = this.velocity.vy * 0.55 + instVy * 0.45;
+    this.speed = Math.hypot(this.velocity.vx, this.velocity.vy);
+    this.heading = Math.atan2(this.velocity.vy, this.velocity.vx);
+
+    this.bbox = { ...detection.bbox };
+    this.scale = detection.scale;
 
     this.wasReacquired = wasReacquired;
     this.displacement = Math.hypot(detection.centroid.x - this.prevCentroid.x, detection.centroid.y - this.prevCentroid.y);
@@ -126,14 +241,18 @@ export class TrackedPerson {
     this.state = 'COASTING';
 
     const dt = Math.min(Math.max(dtSec, 0.001), 0.5);
-    // Continue moving along velocity, but decay speed
+    // Continue moving along velocity with physical time-decay
     this.centroid.x += this.velocity.vx * dt;
     this.centroid.y += this.velocity.vy * dt;
-    this.velocity.vx *= 0.85;
-    this.velocity.vy *= 0.85;
+
+    // Physical exponential halflife decay (halflife ~0.8s: retains ~80% speed through brief 200ms crossing)
+    const decay = Math.exp(-0.85 * dt);
+    this.velocity.vx *= decay;
+    this.velocity.vy *= decay;
+    this.speed = Math.hypot(this.velocity.vx, this.velocity.vy);
 
     // Lower confidence proportionally to missed frames
-    this.confidence = Math.max(0.2, 1.0 - (this.missedFrames * 0.05));
+    this.confidence = Math.max(0.15, 1.0 - (this.missedFrames * 0.05));
     this.face = null;
     if (this.missedFrames > 5) {
       this.pose = null;
@@ -150,6 +269,8 @@ export class TrackedPerson {
       bbox: { ...this.bbox },
       scale: this.scale,
       velocity: { ...this.velocity },
+      speed: this.speed,
+      heading: this.heading,
       age: this.age,
       missedFrames: this.missedFrames,
       confidence: this.confidence
@@ -278,10 +399,14 @@ export class PersonTracker {
 
   /**
    * Calculates spatial & velocity cost between a track and candidate face detection.
-   * Includes crossing / ambiguity shield (Section 6).
+   * Includes crossing / ambiguity shield.
    * @private
+   * @param {TrackedPerson} track
+   * @param {Object} detection
+   * @param {boolean} [inAmbiguityZone=false]
+   * @returns {number}
    */
-  _computeMatchingCost(track, detection) {
+  _computeMatchingCost(track, detection, inAmbiguityZone = false) {
     const pred = track.predictedCentroid;
     const det = detection.centroid;
 
@@ -306,21 +431,35 @@ export class PersonTracker {
     const maxScale = Math.max(track.scale, detection.scale, 0.001);
     const scaleDiff = Math.abs(track.scale - detection.scale) / maxScale;
 
-    let cost = (dist * 0.60) + ((1 - iou) * 0.25) + (scaleDiff * 0.15);
+    // In ambiguity zone, increase weight of scale consistency and distance
+    const distWeight = inAmbiguityZone ? 0.50 : 0.60;
+    const iouWeight = inAmbiguityZone ? 0.20 : 0.25;
+    const scaleWeight = inAmbiguityZone ? 0.30 : 0.15;
 
-    // ── Ambiguity / Crossing Shield (Section 6) ──
+    let cost = (dist * distWeight) + ((1 - iou) * iouWeight) + (scaleDiff * scaleWeight);
+
+    // ── Ambiguity / Crossing Shield ──
     // Directional velocity momentum: reward candidate consistent with velocity direction
     const speed = Math.hypot(track.velocity.vx, track.velocity.vy);
-    if (speed > 0.05) {
+    if (speed > 0.03) {
       const dirX = det.x - track.centroid.x;
       const dirY = det.y - track.centroid.y;
       const dispLen = Math.hypot(dirX, dirY);
       if (dispLen > 0.005) {
         const cosAngle = (track.velocity.vx * dirX + track.velocity.vy * dirY) / (speed * dispLen);
-        if (cosAngle > 0.3) {
-          cost -= 0.12 * cosAngle; // Momentum bonus (aligns with physical trajectory)
-        } else if (cosAngle < -0.3) {
-          cost += 0.20 * Math.abs(cosAngle); // Momentum penalty (reverses trajectory)
+        if (inAmbiguityZone) {
+          // Heightened momentum sensitivity in crossing zone
+          if (cosAngle > 0.25) {
+            cost -= 0.22 * cosAngle; // Strong momentum preservation bonus
+          } else if (cosAngle < -0.15) {
+            cost += 0.40 * Math.abs(cosAngle); // Strong penalty for reversing trajectory
+          }
+        } else {
+          if (cosAngle > 0.3) {
+            cost -= 0.12 * cosAngle; // Momentum bonus
+          } else if (cosAngle < -0.3) {
+            cost += 0.20 * Math.abs(cosAngle); // Momentum penalty
+          }
         }
       }
     }
@@ -341,7 +480,18 @@ export class PersonTracker {
    * }}
    */
   update(faceResult, bodyResult, timestampMs = performance.now()) {
-    const dtSec = this.lastTimestampMs > 0 ? (timestampMs - this.lastTimestampMs) / 1000 : 0.033;
+    // Monotonicity check
+    if (this.lastTimestampMs > 0 && timestampMs < this.lastTimestampMs) {
+      console.warn('[PersonTracker] Out-of-order frame timestamp rejected:', timestampMs, '<', this.lastTimestampMs);
+      const surviving = Array.from(this.tracks.values()).filter(t => t.state !== 'TERMINATED');
+      return {
+        trackedPersons: surviving,
+        activeCount: surviving.filter(t => t.state === 'TRACKED' || t.state === 'INIT' || t.state === 'REACQUIRED').length,
+        diagnostics: this.diagnostics
+      };
+    }
+
+    const dtSec = this.lastTimestampMs > 0 ? Math.max(0.001, (timestampMs - this.lastTimestampMs) / 1000) : 0.033;
     this.lastTimestampMs = timestampMs;
 
     const faceDetections = this._extractFaceFeatures(faceResult);
@@ -352,39 +502,54 @@ export class PersonTracker {
       track.predict(dtSec);
     }
 
-    // Step 2: Gated Cost Matrix & Greedy Global Assignment
+    // Detect proximity / Ambiguity Zone: tracks in close proximity or with overlapping bounding boxes
+    const ambiguitySet = new Set();
+    for (let i = 0; i < activeTracks.length; i++) {
+      for (let j = i + 1; j < activeTracks.length; j++) {
+        const t1 = activeTracks[i];
+        const t2 = activeTracks[j];
+        const d = Math.hypot(t1.predictedCentroid.x - t2.predictedCentroid.x, t1.predictedCentroid.y - t2.predictedCentroid.y);
+        const touchDist = (t1.scale + t2.scale) * 1.5;
+        if (d < 0.22 || d < touchDist) {
+          ambiguitySet.add(t1.trackId);
+          ambiguitySet.add(t2.trackId);
+        }
+      }
+    }
+
+    // Step 2: Optimal Bipartite Matching (Kuhn-Munkres)
     const matchedTrackIds = new Set();
     const matchedDetectionIndices = new Set();
 
     if (activeTracks.length > 0 && faceDetections.length > 0) {
-      const costList = [];
-
+      // Build N x M cost matrix
+      const costMatrix = [];
       for (let t = 0; t < activeTracks.length; t++) {
         const track = activeTracks[t];
+        const inAmbiguity = ambiguitySet.has(track.trackId);
+        const row = [];
         for (let d = 0; d < faceDetections.length; d++) {
-          const det = faceDetections[d];
-          const cost = this._computeMatchingCost(track, det);
-          if (cost < Infinity) {
-            costList.push({ track, det, cost });
-          }
+          row.push(this._computeMatchingCost(track, faceDetections[d], inAmbiguity));
         }
+        costMatrix.push(row);
       }
 
-      // Sort candidate pairs by ascending cost
-      costList.sort((a, b) => a.cost - b.cost);
+      const matches = minCostBipartiteMatching(costMatrix, this.maxGatingDistance);
 
-      for (const match of costList) {
-        if (!matchedTrackIds.has(match.track.trackId) && !matchedDetectionIndices.has(match.det.detectionIndex)) {
-          match.track.update(match.det, dtSec, timestampMs);
-          if (match.track.wasReacquired) {
-            this.reacquisitionsTotal++;
-            match.track.wasReacquired = false;
-          }
-          const jitter = match.track.displacement || 0;
-          this.averageJitter = this.averageJitter * 0.9 + jitter * 0.1;
-          matchedTrackIds.add(match.track.trackId);
-          matchedDetectionIndices.add(match.det.detectionIndex);
+      for (const match of matches) {
+        const track = activeTracks[match.row];
+        const det = faceDetections[match.col];
+        track.update(det, dtSec, timestampMs);
+
+        if (track.wasReacquired) {
+          this.reacquisitionsTotal++;
+          track.wasReacquired = false;
         }
+
+        const jitter = track.displacement || 0;
+        this.averageJitter = this.averageJitter * 0.9 + jitter * 0.1;
+        matchedTrackIds.add(track.trackId);
+        matchedDetectionIndices.add(det.detectionIndex);
       }
     }
 
@@ -419,10 +584,10 @@ export class PersonTracker {
       }
     }
 
-    // Step 5: Spatial Association of Poses (Section 11)
+    // Step 5: Spatial Association of Poses
     this._associatePoses(bodyResult);
 
-    // Step 6: Spatial Association of Hands (Section 12)
+    // Step 6: Spatial Association of Hands
     this._associateHands(bodyResult);
 
     // Filter surviving active tracks for downstream consumers
@@ -472,7 +637,9 @@ export class PersonTracker {
   /**
    * Spatially associates detected poses with active tracked persons.
    * Compares face centroid with pose nose (0) and shoulder midpoint (11, 12).
+   * Solves globally optimal assignment with anatomical geometry checks.
    * @private
+   * @param {Object} bodyResult
    */
   _associatePoses(bodyResult) {
     if (!bodyResult) return;
@@ -501,55 +668,90 @@ export class PersonTracker {
       return;
     }
 
-    for (const track of tracksList) {
-      if (availablePoses.length === 0) break;
+    // Build cost matrix: tracksList.length x availablePoses.length
+    const costMatrix = [];
+    const maxPoseGate = 0.42;
 
-      let bestPoseIndex = -1;
-      let minDistance = Infinity;
+    for (let t = 0; t < tracksList.length; t++) {
+      const track = tracksList[t];
+      const row = [];
 
       for (let p = 0; p < availablePoses.length; p++) {
         const pose = availablePoses[p];
         const lm = pose.landmarks;
-        if (!lm || lm.length < 13) continue;
+        if (!lm || lm.length < 13) {
+          row.push(Infinity);
+          continue;
+        }
 
         // Neck / Shoulder midpoint anchor
         const nose = lm[0];
         const lShoulder = lm[11];
         const rShoulder = lm[12];
-        const anchorX = (nose.x * 0.4) + ((lShoulder.x + rShoulder.x) * 0.5 * 0.6);
-        const anchorY = (nose.y * 0.4) + ((lShoulder.y + rShoulder.y) * 0.5 * 0.6);
+        const anchorX = (nose.x * 0.35) + ((lShoulder.x + rShoulder.x) * 0.5 * 0.65);
+        const anchorY = (nose.y * 0.35) + ((lShoulder.y + rShoulder.y) * 0.5 * 0.65);
 
         // Distance to track face centroid
         const dist = Math.hypot(anchorX - track.centroid.x, anchorY - track.centroid.y);
-
-        // Spatial association gate (head must be within 0.38 of upper torso)
-        if (dist < 0.38 && dist < minDistance) {
-          minDistance = dist;
-          bestPoseIndex = p;
+        if (dist > maxPoseGate) {
+          row.push(Infinity);
+          continue;
         }
-      }
 
-      if (bestPoseIndex !== -1) {
-        const matchedPose = availablePoses.splice(bestPoseIndex, 1)[0];
-        track.pose = {
-          detectionIndex: matchedPose.detectionIndex,
-          landmarks: matchedPose.landmarks,
-          worldLandmarks: matchedPose.worldLandmarks
-        };
-        track.lastPoseSeenMs = this.lastTimestampMs;
-        track.poseStale = false;
-      } else if (track.state !== 'COASTING' || track.missedFrames > 5) {
-        track.pose = null;
-        track.poseStale = true;
+        let cost = dist * 0.70;
+
+        // Vertical anatomical alignment: face should be above shoulders
+        if (anchorY < track.centroid.y - 0.04) {
+          cost += 0.80; // Heavy penalty: shoulders are above head
+        }
+
+        // Torso scale consistency
+        const shoulderWidth = Math.hypot(lShoulder.x - rShoulder.x, lShoulder.y - rShoulder.y);
+        const expectedWidth = track.scale * 2.5;
+        const scaleError = Math.abs(shoulderWidth - expectedWidth) / Math.max(0.1, expectedWidth);
+        cost += Math.min(0.30, scaleError * 0.15);
+
+        row.push(cost);
+      }
+      costMatrix.push(row);
+    }
+
+    const matches = minCostBipartiteMatching(costMatrix, maxPoseGate);
+    const matchedTrackIndices = new Set();
+    const matchedPoseIndices = new Set();
+
+    for (const match of matches) {
+      const track = tracksList[match.row];
+      const pose = availablePoses[match.col];
+      track.pose = {
+        detectionIndex: pose.detectionIndex,
+        landmarks: pose.landmarks,
+        worldLandmarks: pose.worldLandmarks
+      };
+      track.lastPoseSeenMs = this.lastTimestampMs;
+      track.poseStale = false;
+      matchedTrackIndices.add(match.row);
+      matchedPoseIndices.add(match.col);
+    }
+
+    // For unmatched tracks, handle staleness
+    for (let t = 0; t < tracksList.length; t++) {
+      if (!matchedTrackIndices.has(t)) {
+        const track = tracksList[t];
+        if (track.state !== 'COASTING' || track.missedFrames > 5) {
+          track.pose = null;
+          track.poseStale = true;
+        }
       }
     }
   }
 
   /**
    * Spatially associates detected hands with active tracked persons.
-   * Associates up to 2 hands per tracked person.
-   * Handles camera-perspective vs anatomical handedness matching and preserves cached hands on skipped cadence frames.
+   * Associates up to 2 hands per tracked person (at most 1 Left and 1 Right hand).
+   * Solves globally optimal assignment with anatomical wrist correspondence.
    * @private
+   * @param {Object} bodyResult
    */
   _associateHands(bodyResult) {
     if (!bodyResult) return;
@@ -605,59 +807,89 @@ export class PersonTracker {
       return;
     }
 
-    // Multi-person spatial association
-    for (const hand of availableHands) {
-      if (!hand.wrist) continue;
+    // Multi-Person Association:
+    // Create candidate slots for each track: Left hand slot and Right hand slot
+    const slots = [];
+    for (const track of activeTracks) {
+      slots.push({ track, handedness: 'Left' });
+      slots.push({ track, handedness: 'Right' });
+    }
 
-      let bestTrack = null;
-      let minDistance = Infinity;
+    const maxHandGate = 0.65;
+    const costMatrix = [];
 
-      for (const track of activeTracks) {
-        if (track.hands.length >= 2) continue;
+    for (let h = 0; h < availableHands.length; h++) {
+      const hand = availableHands[h];
+      const row = [];
 
-        let minTrackDist = Infinity;
-
-        // Compare against pose wrists (both left and right to prevent mirror/handedness mismatch)
-        if (track.pose && track.pose.landmarks && track.pose.landmarks.length >= 17) {
-          const poseLm = track.pose.landmarks;
-          if (poseLm[15]) { // Left wrist
-            const d = Math.hypot(hand.wrist.x - poseLm[15].x, hand.wrist.y - poseLm[15].y);
-            if (d < minTrackDist) minTrackDist = d;
-          }
-          if (poseLm[16]) { // Right wrist
-            const d = Math.hypot(hand.wrist.x - poseLm[16].x, hand.wrist.y - poseLm[16].y);
-            if (d < minTrackDist) minTrackDist = d;
-          }
-          if (poseLm[11] && poseLm[12]) { // Mid-torso
-            const tx = (poseLm[11].x + poseLm[12].x) * 0.5;
-            const ty = (poseLm[11].y + poseLm[12].y) * 0.5 + 0.25;
-            const d = Math.hypot(hand.wrist.x - tx, hand.wrist.y - ty);
-            if (d < minTrackDist) minTrackDist = d;
-          }
-        }
-
-        // Centroid fallback
-        const headDist = Math.hypot(hand.wrist.x - track.centroid.x, hand.wrist.y - (track.centroid.y + 0.35));
-        if (headDist < minTrackDist) minTrackDist = headDist;
-
-        // Generous spatial gate (0.65) to support raised and extended arms
-        if (minTrackDist < 0.65 && minTrackDist < minDistance) {
-          minDistance = minTrackDist;
-          bestTrack = track;
-        }
+      if (!hand.wrist) {
+        for (let s = 0; s < slots.length; s++) row.push(Infinity);
+        costMatrix.push(row);
+        continue;
       }
 
-      if (bestTrack) {
-        bestTrack.hands.push({
+      for (let s = 0; s < slots.length; s++) {
+        const slot = slots[s];
+        const track = slot.track;
+        const targetSide = slot.handedness; // 'Left' or 'Right'
+
+        let minSlotDist = Infinity;
+
+        // Compare against pose wrists
+        if (track.pose && track.pose.landmarks && track.pose.landmarks.length >= 17) {
+          const poseLm = track.pose.landmarks;
+          const wristLm = (targetSide === 'Left') ? poseLm[15] : poseLm[16];
+          const oppWristLm = (targetSide === 'Left') ? poseLm[16] : poseLm[15];
+
+          if (wristLm) {
+            const d = Math.hypot(hand.wrist.x - wristLm.x, hand.wrist.y - wristLm.y);
+            if (d < minSlotDist) minSlotDist = d;
+          }
+
+          // Handedness consistency bonus/penalty:
+          if (hand.handedness && hand.handedness === targetSide) {
+            minSlotDist *= 0.85; // Handedness alignment bonus
+          } else if (hand.handedness && hand.handedness !== targetSide && oppWristLm) {
+            // Opposite hand detected near opposite wrist
+            const oppDist = Math.hypot(hand.wrist.x - oppWristLm.x, hand.wrist.y - oppWristLm.y);
+            if (oppDist < minSlotDist) {
+              minSlotDist = oppDist + 0.15; // Penalty for handedness mismatch
+            }
+          }
+        }
+
+        // Centroid fallback (offset by side)
+        const sideOffset = (targetSide === 'Left') ? -0.15 : 0.15;
+        const headDist = Math.hypot(hand.wrist.x - (track.centroid.x + sideOffset), hand.wrist.y - (track.centroid.y + 0.35));
+        if (headDist < minSlotDist) minSlotDist = headDist;
+
+        if (minSlotDist > maxHandGate) {
+          row.push(Infinity);
+        } else {
+          row.push(minSlotDist);
+        }
+      }
+      costMatrix.push(row);
+    }
+
+    const matches = minCostBipartiteMatching(costMatrix, maxHandGate);
+
+    for (const match of matches) {
+      const hand = availableHands[match.row];
+      const slot = slots[match.col];
+      const track = slot.track;
+
+      if (track.hands.length < 2) {
+        track.hands.push({
           detectionIndex: hand.detectionIndex,
-          handedness: hand.handedness,
+          handedness: hand.handedness || slot.handedness,
           landmarks: hand.landmarks,
           worldLandmarks: hand.worldLandmarks,
           wrist: hand.wrist,
           score: hand.score
         });
-        bestTrack.lastHandSeenMs = this.lastTimestampMs;
-        bestTrack.handsStale = false;
+        track.lastHandSeenMs = this.lastTimestampMs;
+        track.handsStale = false;
       }
     }
   }

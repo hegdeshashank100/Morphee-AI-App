@@ -1281,6 +1281,7 @@ function loop() {
         renderMs: renderPassMs
       }
     };
+    window.__morpheeMetrics = window.__morpheeDiagnostics;
   }
 
   // High-Resolution Frame Pipeline Profiler (PHASE 1 & 2)
