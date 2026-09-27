@@ -6,6 +6,7 @@ import { detectGPU, populateGPUInfo } from './modules/gpuDetect.js';
 import { assetManager } from './modules/core/assetManager.js';
 import { profiler } from './modules/core/profiler.js';
 import { inferenceScheduler } from './modules/core/inferenceScheduler.js';
+import { WorkerManager } from './modules/core/workerManager.js';
 import AVATAR_MODELS from './modules/avatarModels.js';
 
 // ────────────────────────────────────────────────
@@ -532,8 +533,74 @@ if (avatarSearchInput) {
 }
 
 // ────────────────────────────────────────────────
-// TRACKERS (use GPU delegate if CUDA/HW accel detected)
+// WORKER MANAGER & TRACKERS
 // ────────────────────────────────────────────────
+function handleAssignmentChanges(syncResult) {
+  if (!syncResult) return;
+  for (const item of syncResult.newlyAssigned) {
+    const { trackId, avatarId } = item;
+    if (!avatarId) continue;
+    if (faceRenderer.stageManager.getAvatarForTrack(trackId)) continue;
+
+    avatarCache.acquire(avatarId, { trackId, allowFallback: true })
+      .then(res => {
+        if (res?.avatar) {
+          faceRenderer.stageManager.addTrackAvatar(trackId, res.avatar);
+        }
+      })
+      .catch(err => {
+        console.error(`[Morphee] Failed to load avatar '${avatarId}' for track #${trackId}:`, err);
+      });
+  }
+
+  for (const item of syncResult.released) {
+    const { trackId, avatarId } = item;
+    const removedAvatar = faceRenderer.stageManager.removeTrackAvatar(trackId);
+    if (removedAvatar) {
+      avatarCache.release(avatarId, trackId);
+    }
+  }
+}
+
+function handleWorkerResult(payload) {
+  const { timestampMs, faceResult, poseResult, handResult, timing } = payload;
+  const now = performance.now();
+
+  if (faceResult) {
+    lastFaceResult = faceResult;
+    inferenceScheduler.recordFaceResult(now, faceResult, timing?.faceInferMs || 0);
+  }
+
+  if (poseResult) {
+    lastBodyResult.poses = poseResult.poses;
+    lastBodyResult.poseCount = poseResult.poseCount;
+    lastBodyResult.pose = poseResult.pose;
+    lastBodyResult.poseConfidence = poseResult.poseConfidence;
+    inferenceScheduler.recordPoseResult(now, poseResult, timing?.poseInferMs || 0);
+  }
+
+  if (handResult) {
+    lastBodyResult.hands = handResult.hands;
+    lastBodyResult.handCount = handResult.handCount;
+    lastBodyResult.handsRaw = handResult.handsRaw;
+    lastBodyResult.handConfidence = handResult.handConfidence;
+    inferenceScheduler.recordHandResult(now, handResult, timing?.handInferMs || 0);
+  }
+
+  lastTrackingOutput = personTracker.update(lastFaceResult, lastBodyResult, timestampMs);
+  const syncResult = avatarAssignmentManager.sync(lastTrackingOutput.trackedPersons);
+  handleAssignmentChanges(syncResult);
+}
+
+const workerManager = new WorkerManager({
+  onResult: (payload) => {
+    handleWorkerResult(payload);
+  },
+  onError: (err) => {
+    console.warn('[Morphee AI] Worker inference error:', err);
+  }
+});
+
 const tracker = new LandmarkTracker();
 const bodyTracker = new BodyTracker();
 const personTracker = new PersonTracker();
@@ -541,12 +608,16 @@ let running = false;
 let stream = null;
 
 if (typeof window !== 'undefined') {
+  window.__morpheeWorkerManager = workerManager;
   window.__morpheeTracker = tracker;
   window.__morpheeBodyTracker = bodyTracker;
   window.__morpheePersonTracker = personTracker;
 }
 
 settingsManager.on('maxPeople', async (val) => {
+  if (workerManager.status === 'READY') {
+    workerManager.setMaxPeople(val);
+  }
   if (tracker && tracker.landmarker) {
     await tracker.setMaxFaces(val);
     console.log(`[Morphee AI] FaceLandmarker capacity updated to ${val} faces.`);
@@ -564,14 +635,39 @@ async function startCamera() {
   startBtn.disabled = true;
   try {
     const maxPeople = settingsManager.get('maxPeople');
-    if (!tracker.landmarker) {
-      setStatus('Loading MediaPipe WASM runtime + face landmark model…');
-      await tracker.init(gpuInfo.delegate, maxPeople);
+
+    // Attempt to initialize background inference worker
+    if (workerManager.status !== 'READY' && workerManager.status !== 'INITIALIZING') {
+      try {
+        setStatus('Initializing background inference worker…');
+        const wasmPath = await assetManager.getWasmPath();
+        const faceModel = await assetManager.getModelPath('face');
+        const poseModel = await assetManager.getModelPath('pose');
+        const handModel = await assetManager.getModelPath('hand');
+        await workerManager.init({
+          wasmPath,
+          models: { face: faceModel, pose: poseModel, hand: handModel },
+          delegate: gpuInfo.delegate,
+          maxPeople
+        });
+        console.log(`[Morphee AI] WorkerManager initialized with ${workerManager.activeDelegate} delegate.`);
+      } catch (workerErr) {
+        console.warn('[Morphee AI] Worker initialization failed, falling back to main-thread inference:', workerErr);
+      }
     }
-    if (!bodyTracker.poseLandmarker) {
-      setStatus('Loading pose + hand tracking models…');
-      await bodyTracker.init(gpuInfo.delegate, maxPeople);
+
+    // Synchronous fallback trackers if worker not ready
+    if (workerManager.status !== 'READY') {
+      if (!tracker.landmarker) {
+        setStatus('Loading MediaPipe WASM runtime + face landmark model…');
+        await tracker.init(gpuInfo.delegate, maxPeople);
+      }
+      if (!bodyTracker.poseLandmarker) {
+        setStatus('Loading pose + hand tracking models…');
+        await bodyTracker.init(gpuInfo.delegate, maxPeople);
+      }
     }
+
     if (personTracker) {
       personTracker.setMaxPeople(maxPeople);
     }
@@ -583,7 +679,7 @@ async function startCamera() {
     overlay.height = video.videoHeight;
     running = true;
     stopBtn.disabled = false;
-    setStatus('Running — expression coefficients driving 3D mesh.');
+    setStatus(`Running — ${workerManager.status === 'READY' ? 'Worker offloaded' : 'Main-thread'} inference driving 3D mesh.`);
     // Stop standalone render loop — main loop will call tickOnce() directly (ROOT CAUSE #1 FIX)
     faceRenderer.stageManager.stopRenderLoop();
     requestAnimationFrame(loop);
@@ -601,6 +697,8 @@ function stopCamera() {
   stopBtn.disabled = true;
   ctx.clearRect(0, 0, overlay.width, overlay.height);
   facePill.textContent = 'no face';
+  workerManager.incrementGeneration();
+  inferenceScheduler.reset();
   if (personTracker) personTracker.reset();
   if (avatarAssignmentManager) avatarAssignmentManager.reset();
   if (multiPersonHud) multiPersonHud.reset();
@@ -801,6 +899,7 @@ function updateBlendshapeUI(categories) {
 // Tracking continuity state caches (preserves detections when inference is scheduled/skipped)
 let lastFaceResult = { faces: [], blendshapes: [], transformationMatrices: [] };
 let lastBodyResult = { poses: [], hands: [], poseCount: 0, handCount: 0 };
+let lastTrackingOutput = { trackedPersons: [], diagnostics: {} };
 let lastLoopTimestamp = 0;
 let lastLoopVideoTime = -1;
 
@@ -836,111 +935,96 @@ function loop() {
     trackedPersons: currentTracks
   });
 
-  // 2. FaceLandmarker inference (prioritized as primary identity anchor)
-  let faceResult = lastFaceResult;
   let faceInferMs = 0;
-  if (schedule.face) {
-    const tFace0 = performance.now();
-    faceResult = tracker.detect(video, now);
-    faceInferMs = tracker.lastInferMs || (performance.now() - tFace0);
-    lastFaceResult = faceResult;
-    inferenceScheduler.recordFaceResult(now, faceResult, faceInferMs);
-  }
-
-  // 3. Body + Hand Tracking (isolated timing via bodyTracker)
-  let bodyResult = lastBodyResult;
   let poseInferMs = 0;
   let handInferMs = 0;
-  const runPose = bodyTracking && schedule.pose;
-  const runHands = handTracking && schedule.hands;
+  let tTrack0 = performance.now();
 
-  if (bodyTracker.poseLandmarker && (runPose || runHands)) {
-    const rawBody = bodyTracker.detect(video, now, { runPose, runHands });
-    poseInferMs = rawBody.poseInferMs || 0;
-    handInferMs = rawBody.handInferMs || 0;
-
-    if (runPose) {
-      bodyResult.poses = rawBody.poses;
-      bodyResult.poseCount = rawBody.poseCount;
-      bodyResult.pose = rawBody.pose;
-      bodyResult.poseConfidence = rawBody.poseConfidence;
-      inferenceScheduler.recordPoseResult(now, rawBody, poseInferMs);
-    } else if (!bodyTracking) {
-      bodyResult.poses = [];
-      bodyResult.poseCount = 0;
-      bodyResult.pose = null;
-      bodyResult.poseConfidence = 0;
+  // 2. Offloaded vs Synchronous Inference Dispatch
+  if (workerManager.status === 'READY') {
+    if (isNewCameraFrame && !workerManager.isBusy) {
+      const runFace = schedule.face;
+      const runPose = bodyTracking && schedule.pose;
+      const runHands = handTracking && schedule.hands;
+      if (runFace || runPose || runHands) {
+        createImageBitmap(video).then((bitmap) => {
+          workerManager.dispatchFrame({
+            bitmap,
+            timestampMs: now,
+            runFace,
+            runPose,
+            runHands
+          });
+        }).catch(() => {
+          // ignore frame capture error during camera transition
+        });
+      }
     }
-
-    if (runHands) {
-      bodyResult.hands = rawBody.hands;
-      bodyResult.handCount = rawBody.handCount;
-      bodyResult.handsRaw = rawBody.handsRaw;
-      bodyResult.handConfidence = rawBody.handConfidence;
-      inferenceScheduler.recordHandResult(now, rawBody, handInferMs);
-    } else if (!handTracking) {
-      bodyResult.hands = [];
-      bodyResult.handCount = 0;
-      bodyResult.handsRaw = null;
-      bodyResult.handConfidence = 0;
-    }
+    faceInferMs = workerManager.telemetry.faceInferMs;
+    poseInferMs = workerManager.telemetry.poseInferMs;
+    handInferMs = workerManager.telemetry.handInferMs;
   } else {
-    if (!bodyTracking) {
-      bodyResult.poses = [];
-      bodyResult.poseCount = 0;
-      bodyResult.pose = null;
-      bodyResult.poseConfidence = 0;
+    // Synchronous Fallback (Phase 3.1)
+    let faceResult = lastFaceResult;
+    if (schedule.face && tracker.landmarker) {
+      const tFace0 = performance.now();
+      faceResult = tracker.detect(video, now);
+      faceInferMs = tracker.lastInferMs || (performance.now() - tFace0);
+      lastFaceResult = faceResult;
+      inferenceScheduler.recordFaceResult(now, faceResult, faceInferMs);
     }
-    if (!handTracking) {
-      bodyResult.hands = [];
-      bodyResult.handCount = 0;
-      bodyResult.handsRaw = null;
-      bodyResult.handConfidence = 0;
+
+    let bodyResult = lastBodyResult;
+    const runPose = bodyTracking && schedule.pose;
+    const runHands = handTracking && schedule.hands;
+
+    if (bodyTracker.poseLandmarker && (runPose || runHands)) {
+      const rawBody = bodyTracker.detect(video, now, { runPose, runHands });
+      poseInferMs = rawBody.poseInferMs || 0;
+      handInferMs = rawBody.handInferMs || 0;
+
+      if (runPose) {
+        bodyResult.poses = rawBody.poses;
+        bodyResult.poseCount = rawBody.poseCount;
+        bodyResult.pose = rawBody.pose;
+        bodyResult.poseConfidence = rawBody.poseConfidence;
+        inferenceScheduler.recordPoseResult(now, rawBody, poseInferMs);
+      } else if (!bodyTracking) {
+        bodyResult.poses = [];
+        bodyResult.poseCount = 0;
+        bodyResult.pose = null;
+        bodyResult.poseConfidence = 0;
+      }
+
+      if (runHands) {
+        bodyResult.hands = rawBody.hands;
+        bodyResult.handCount = rawBody.handCount;
+        bodyResult.handsRaw = rawBody.handsRaw;
+        bodyResult.handConfidence = rawBody.handConfidence;
+        inferenceScheduler.recordHandResult(now, rawBody, handInferMs);
+      } else if (!handTracking) {
+        bodyResult.hands = [];
+        bodyResult.handCount = 0;
+        bodyResult.handsRaw = null;
+        bodyResult.handConfidence = 0;
+      }
     }
+
+    bodyResult.isHandSkipped = schedule.isHandSkipped;
+    bodyResult.isPoseSkipped = schedule.isPoseSkipped;
+    lastBodyResult = bodyResult;
+
+    tTrack0 = performance.now();
+    lastTrackingOutput = personTracker.update(faceResult, bodyResult, now);
+    const syncResult = avatarAssignmentManager.sync(lastTrackingOutput.trackedPersons);
+    handleAssignmentChanges(syncResult);
   }
 
-  bodyResult.isHandSkipped = schedule.isHandSkipped;
-  bodyResult.isPoseSkipped = schedule.isPoseSkipped;
-  lastBodyResult = bodyResult;
-
-  // 4. Phase 5 & 6: Persistent Tracking & Multi-Avatar Assignment
-  const tTrack0 = performance.now();
-  const trackingOutput = personTracker.update(faceResult, bodyResult, now);
-  const trackedPersons = trackingOutput.trackedPersons;
+  const trackedPersons = lastTrackingOutput.trackedPersons || Array.from(personTracker.tracks.values());
   const activePersons = trackedPersons.filter(p => p.state === 'TRACKED' || p.state === 'INIT' || p.state === 'REACQUIRED');
+  const bodyResult = lastBodyResult;
 
-  // Sync assignments with AvatarAssignmentManager
-  const tAssign0 = performance.now();
-  const syncResult = avatarAssignmentManager.sync(trackedPersons);
-  const assignmentMs = performance.now() - tAssign0;
-
-  // Handle newly assigned tracks: acquire AvatarInstance from cache
-  for (const item of syncResult.newlyAssigned) {
-    const { trackId, avatarId } = item;
-    if (!avatarId) continue;
-    if (faceRenderer.stageManager.getAvatarForTrack(trackId)) continue;
-
-    avatarCache.acquire(avatarId, { trackId, allowFallback: true })
-      .then(res => {
-        if (res?.avatar) {
-          faceRenderer.stageManager.addTrackAvatar(trackId, res.avatar);
-        }
-      })
-      .catch(err => {
-        console.error(`[Morphee] Failed to load avatar '${avatarId}' for track #${trackId}:`, err);
-      });
-  }
-
-  // Handle released tracks: remove from stage & release into warm standby cache
-  for (const item of syncResult.released) {
-    const { trackId, avatarId } = item;
-    const removedAvatar = faceRenderer.stageManager.removeTrackAvatar(trackId);
-    if (removedAvatar) {
-      avatarCache.release(avatarId, trackId);
-    }
-  }
-
-  // 5. Render Scheduler Gate: Determines whether 3D/2D rendering is due for the configured target FPS
+  // 3. Render Scheduler Gate: Determines whether 3D/2D rendering is due for the configured target FPS
   const renderGate = renderScheduler.checkRenderDue(now);
   let framingMs = 0;
   let avatarUpdateMs = 0;
@@ -1109,7 +1193,7 @@ function loop() {
 
     // Update Diagnostics Drawer
     if (diagnosticsDrawer && diagnosticsDrawer.style.display !== 'none') {
-      const diag = trackingOutput.diagnostics || {};
+      const diag = lastTrackingOutput?.diagnostics || {};
       if (dFaceConf) dFaceConf.textContent = `${Math.round((diag.faceConfidence ?? 0.95) * 100)}%`;
       if (dPoseConf) dPoseConf.textContent = `${Math.round((diag.poseConfidence ?? 0.85) * 100)}%`;
       if (dHandConf) dHandConf.textContent = `${Math.round((diag.handConfidence ?? 0.85) * 100)}%`;
@@ -1142,11 +1226,11 @@ function loop() {
   // Diagnostics API introspection for testing & automated verification
   if (typeof window !== 'undefined') {
     window.__morpheeDiagnostics = {
-      faceConfidence: trackingOutput?.diagnostics?.faceConfidence ?? 0.95,
-      poseConfidence: trackingOutput?.diagnostics?.poseConfidence ?? 0.85,
-      handConfidence: trackingOutput?.diagnostics?.handConfidence ?? 0.85,
-      validFaceLandmarks: trackingOutput?.diagnostics?.validFaceLandmarks ?? 478,
-      validPoseLandmarks: trackingOutput?.diagnostics?.validPoseLandmarks ?? 33,
+      faceConfidence: lastTrackingOutput?.diagnostics?.faceConfidence ?? 0.95,
+      poseConfidence: lastTrackingOutput?.diagnostics?.poseConfidence ?? 0.85,
+      handConfidence: lastTrackingOutput?.diagnostics?.handConfidence ?? 0.85,
+      validFaceLandmarks: lastTrackingOutput?.diagnostics?.validFaceLandmarks ?? 478,
+      validPoseLandmarks: lastTrackingOutput?.diagnostics?.validPoseLandmarks ?? 33,
       detectedHands: bodyResult?.handCount ?? 0,
       handInferenceState: !handTracking ? 'disabled' : (inferenceScheduler.globalHandPresence === 'ABSENT' ? 'gated_absent' : (isHandSkipped ? 'cached' : 'detected')),
       handPresenceState: inferenceScheduler.globalHandPresence,
@@ -1155,10 +1239,14 @@ function loop() {
       faceCadenceHz: inferenceScheduler.getTelemetry(now).faceCadenceHz,
       poseCadenceHz: inferenceScheduler.getTelemetry(now).poseCadenceHz,
       handCadenceHz: inferenceScheduler.getTelemetry(now).handCadenceHz,
-      trackingLostFrames: trackingOutput?.diagnostics?.lostFramesTotal ?? 0,
-      reacquisitionCount: trackingOutput?.diagnostics?.reacquisitionsTotal ?? 0,
-      averageJitter: trackingOutput?.diagnostics?.averageJitter ?? 0,
-      trackIdSwitches: trackingOutput?.diagnostics?.trackIdSwitches ?? 0,
+      workerStatus: workerManager.status,
+      workerDelegate: workerManager.activeDelegate,
+      workerLatencyMs: workerManager.telemetry.roundTripMs,
+      workerDroppedFrames: workerManager.telemetry.droppedFrames,
+      trackingLostFrames: lastTrackingOutput?.diagnostics?.lostFramesTotal ?? 0,
+      reacquisitionCount: lastTrackingOutput?.diagnostics?.reacquisitionsTotal ?? 0,
+      averageJitter: lastTrackingOutput?.diagnostics?.averageJitter ?? 0,
+      trackIdSwitches: lastTrackingOutput?.diagnostics?.trackIdSwitches ?? 0,
       avatarIdSwitches: avatarAssignmentManager?.avatarIdSwitches ?? 0,
       inferenceLatencyMs: totalInferMs,
       renderFps: schedTelem.renderFps > 0 ? schedTelem.renderFps : telem.actualFps,

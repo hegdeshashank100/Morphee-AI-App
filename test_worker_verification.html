@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Worker Verification Test</title>
+  <style>
+    body { background: #0c0d12; color: #fff; font-family: monospace; padding: 20px; }
+    .pass { color: #48bb78; }
+    .fail { color: #f56565; }
+    .info { color: #4fd1c5; }
+  </style>
+</head>
+<body>
+  <h2>Phase 3.2 — Worker Verification Test</h2>
+  <div id="status">Starting test...</div>
+  <pre id="log"></pre>
+
+  <script type="module">
+    import { assetManager } from './src/modules/core/assetManager.js';
+
+    const logEl = document.getElementById('log');
+    const statusEl = document.getElementById('status');
+
+    function log(msg, cls = '') {
+      const line = document.createElement('div');
+      if (cls) line.className = cls;
+      line.textContent = `[${new Date().toISOString().slice(11, 23)}] ${msg}`;
+      logEl.appendChild(line);
+      console.log(msg);
+    }
+
+    async function run() {
+      try {
+        log('1. Instantiating Web Worker...', 'info');
+        const worker = new Worker(new URL('./src/workers/inferenceWorker.js', import.meta.url), { type: 'module' });
+        log('Worker instantiated successfully.', 'pass');
+
+        const wasmPath = await assetManager.getWasmPath();
+        const faceModel = await assetManager.getModelPath('face');
+        const poseModel = await assetManager.getModelPath('pose');
+        const handModel = await assetManager.getModelPath('hand');
+
+        log(`2. Asset paths: WASM=${wasmPath}, Face=${faceModel}, Pose=${poseModel}, Hand=${handModel}`, 'info');
+
+        log('3. Sending INIT message to worker...', 'info');
+        const initPromise = new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error('Worker init timed out after 30s')), 30000);
+          worker.onmessage = (e) => {
+            if (e.data.type === 'INIT_SUCCESS') {
+              clearTimeout(timeout);
+              resolve(e.data.payload);
+            } else if (e.data.type === 'INIT_ERROR') {
+              clearTimeout(timeout);
+              reject(new Error(e.data.payload.error));
+            }
+          };
+        });
+
+        worker.postMessage({
+          type: 'INIT',
+          payload: {
+            wasmPath,
+            models: {
+              face: faceModel,
+              pose: poseModel,
+              hand: handModel
+            },
+            delegate: 'GPU',
+            maxPeople: 2
+          }
+        });
+
+        const initRes = await initPromise;
+        log(`Worker INIT succeeded! Active Delegate: ${initRes.delegate}, Models: face=${initRes.faceReady}, pose=${initRes.poseReady}, hand=${initRes.handReady}`, 'pass');
+
+        log('4. Creating test canvas and ImageBitmap...', 'info');
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 480;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#222';
+        ctx.fillRect(0, 0, 640, 480);
+        // Draw mock face / hand circles
+        ctx.fillStyle = '#ffdbac';
+        ctx.beginPath(); ctx.arc(320, 240, 60, 0, Math.PI * 2); ctx.fill();
+
+        const bitmap = await createImageBitmap(canvas);
+        log(`ImageBitmap created: ${bitmap.width}x${bitmap.height}`, 'info');
+
+        log('5. Transferring ImageBitmap to worker for inference...', 'info');
+        const detectPromise = new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error('Detect timed out after 10s')), 10000);
+          worker.onmessage = (e) => {
+            if (e.data.type === 'DETECT_RESULT') {
+              clearTimeout(timeout);
+              resolve(e.data.payload);
+            } else if (e.data.type === 'DETECT_ERROR') {
+              clearTimeout(timeout);
+              reject(new Error(e.data.payload.error));
+            }
+          };
+        });
+
+        const t0 = performance.now();
+        worker.postMessage(
+          {
+            type: 'DETECT',
+            payload: {
+              bitmap,
+              timestampMs: 1000,
+              sequenceNumber: 1,
+              generationId: 1,
+              runFace: true,
+              runPose: true,
+              runHands: true
+            }
+          },
+          [bitmap] // Transferred!
+        );
+
+        const detectRes = await detectPromise;
+        const roundTripMs = performance.now() - t0;
+        log(`DETECT succeeded! Roundtrip: ${roundTripMs.toFixed(1)}ms, WorkerTotal: ${detectRes.timing.totalWorkerMs.toFixed(1)}ms (Face: ${detectRes.timing.faceInferMs.toFixed(1)}ms, Pose: ${detectRes.timing.poseInferMs.toFixed(1)}ms, Hand: ${detectRes.timing.handInferMs.toFixed(1)}ms)`, 'pass');
+
+        worker.postMessage({ type: 'DISPOSE' });
+        worker.terminate();
+        log('Worker terminated cleanly.', 'pass');
+
+        statusEl.textContent = 'ALL CHECKS PASSED';
+        statusEl.className = 'pass';
+        window.__TEST_COMPLETE = { pass: true, result: detectRes };
+      } catch (err) {
+        log(`FAILED: ${err.message}`, 'fail');
+        console.error(err);
+        statusEl.textContent = 'TEST FAILED: ' + err.message;
+        statusEl.className = 'fail';
+        window.__TEST_COMPLETE = { pass: false, error: err.message };
+      }
+    }
+
+    run();
+  </script>
+</body>
+</html>

@@ -14,6 +14,7 @@
 import { AvatarInstance } from '../stage/avatarInstance.js';
 import { disposeVRM } from '../stage/vramDisposer.js';
 import { avatarRegistry } from './avatarRegistry.js';
+import { assetManager } from '../core/assetManager.js';
 
 export const AVATAR_STATE = {
   UNLOADED: 'unloaded',
@@ -161,10 +162,11 @@ export class AvatarCache {
   }
 
   async _loadAvatarInstance(key, def, onProgress, trackId = null) {
-    const url = def.url || def.vrmUrl;
-    if (!url) {
+    const rawUrl = def.url || def.vrmUrl;
+    if (!rawUrl) {
       throw new Error(`Avatar '${key}' definition has no valid VRM URL.`);
     }
+    const url = assetManager._resolveUrl(rawUrl);
 
     // Register placeholder loading state
     this._cache.set(key, {

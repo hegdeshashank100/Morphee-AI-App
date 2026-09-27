@@ -103,6 +103,8 @@
     import { detectGPU } from './src/modules/gpuDetect.js';
     import { RenderScheduler } from './src/modules/core/renderScheduler.js';
     import { InferenceScheduler } from './src/modules/core/inferenceScheduler.js';
+    import { assetManager } from './src/modules/core/assetManager.js';
+    import { WorkerManager } from './src/modules/core/workerManager.js';
 
     const stageCanvas = document.getElementById('stageCanvas');
     const feedCanvas = document.getElementById('feedCanvas');
@@ -227,6 +229,15 @@
         { id: '2P_SCHED_60FPS', name: '2P Full Scheduled @ 60 FPS', type: 'PHASE 3.1 SCHED', people: 2, face: true, pose: true, hands: true, targetFps: 60, scheduled: true, frames: 35 },
         { id: '1P_HANDS_GATED', name: '1P Hands Absent (Gated) @ 60 FPS', type: 'PHASE 3.1 GATED', people: 1, face: true, pose: true, hands: true, handsAbsent: true, targetFps: 60, scheduled: true, frames: 35 },
 
+        // Phase 3.2 Worker-Offloaded Asynchronous Inference Scenarios
+        { id: '1P_WORKER_30FPS', name: '1P Offloaded @ 30 FPS', type: 'PHASE 3.2 WORKER', people: 1, face: true, pose: true, hands: true, targetFps: 30, scheduled: true, offloaded: true, frames: 35 },
+        { id: '1P_WORKER_45FPS', name: '1P Offloaded @ 45 FPS', type: 'PHASE 3.2 WORKER', people: 1, face: true, pose: true, hands: true, targetFps: 45, scheduled: true, offloaded: true, frames: 35 },
+        { id: '1P_WORKER_60FPS', name: '1P Offloaded @ 60 FPS', type: 'PHASE 3.2 WORKER', people: 1, face: true, pose: true, hands: true, targetFps: 60, scheduled: true, offloaded: true, frames: 35 },
+        { id: '2P_WORKER_30FPS', name: '2P Offloaded @ 30 FPS', type: 'PHASE 3.2 WORKER', people: 2, face: true, pose: true, hands: true, targetFps: 30, scheduled: true, offloaded: true, frames: 35 },
+        { id: '2P_WORKER_45FPS', name: '2P Offloaded @ 45 FPS', type: 'PHASE 3.2 WORKER', people: 2, face: true, pose: true, hands: true, targetFps: 45, scheduled: true, offloaded: true, frames: 35 },
+        { id: '2P_WORKER_60FPS', name: '2P Offloaded @ 60 FPS', type: 'PHASE 3.2 WORKER', people: 2, face: true, pose: true, hands: true, targetFps: 60, scheduled: true, offloaded: true, frames: 35 },
+        { id: '1P_WORKER_GATED', name: '1P Offloaded Gated @ 60 FPS', type: 'PHASE 3.2 GATED', people: 1, face: true, pose: true, hands: true, handsAbsent: true, targetFps: 60, scheduled: true, offloaded: true, frames: 35 },
+
         // Untested Scenarios (Physical Humans Requirement)
         { id: '4P_STRESS', name: '4P Multi-Person @ 60 FPS', type: 'UNTESTED', people: 4, face: true, pose: true, hands: true, targetFps: 60, frames: 0 },
         { id: '8P_MAX', name: '8P Multi-Person @ 60 FPS', type: 'UNTESTED', people: 8, face: true, pose: true, hands: true, targetFps: 60, frames: 0 }
@@ -272,6 +283,37 @@
 
         renderRealisticFeedFrame(feedCtx, sc.people, sc.handsAbsent);
 
+        let workerManager = null;
+        if (sc.offloaded) {
+          log(`Initializing WorkerManager for ${sc.name}...`);
+          workerManager = new WorkerManager({
+            onResult: (payload) => {
+              if (payload.faceResult) lastFaceResult = payload.faceResult;
+              if (payload.poseResult) {
+                lastBodyResult.poses = payload.poseResult.poses;
+                lastBodyResult.poseCount = payload.poseResult.poseCount;
+                lastBodyResult.pose = payload.poseResult.pose;
+              }
+              if (payload.handResult) {
+                lastBodyResult.hands = payload.handResult.hands;
+                lastBodyResult.handCount = payload.handResult.handCount;
+                lastBodyResult.handsRaw = payload.handResult.handsRaw;
+              }
+            }
+          });
+          const wasmPath = await assetManager.getWasmPath();
+          const faceModel = await assetManager.getModelPath('face');
+          const poseModel = await assetManager.getModelPath('pose');
+          const handModel = await assetManager.getModelPath('hand');
+          await workerManager.init({
+            wasmPath,
+            models: { face: faceModel, pose: poseModel, hand: handModel },
+            delegate: 'GPU',
+            maxPeople: sc.people
+          });
+          log(`WorkerManager ready (${workerManager.activeDelegate} delegate).`);
+        }
+
         const inferSched = sc.scheduled ? new InferenceScheduler({ targetFps: sc.targetFps }) : null;
         let lastFaceResult = { faces: [], blendshapes: [], transformationMatrices: [], count: 0 };
         let lastBodyResult = { poses: [], hands: [], poseCount: 0, handCount: 0 };
@@ -281,9 +323,16 @@
         for (let wf = 0; wf < WARMUP_COUNT; wf++) {
           await new Promise(r => requestAnimationFrame(r));
           const wnow = performance.now();
-          if (sc.face) tracker.detect(feedCanvas, wnow);
-          if (sc.pose || sc.hands) {
-            bodyTracker.detect(feedCanvas, wnow, { runPose: sc.pose, runHands: sc.hands });
+          if (sc.offloaded && workerManager) {
+            if (!workerManager.isBusy) {
+              const bmp = await createImageBitmap(feedCanvas);
+              workerManager.dispatchFrame({ bitmap: bmp, timestampMs: wnow, runFace: true, runPose: sc.pose, runHands: sc.hands });
+            }
+          } else {
+            if (sc.face) tracker.detect(feedCanvas, wnow);
+            if (sc.pose || sc.hands) {
+              bodyTracker.detect(feedCanvas, wnow, { runPose: sc.pose, runHands: sc.hands });
+            }
           }
           stageManager.tickOnce();
         }
@@ -319,37 +368,54 @@
             isPoseSkipped = sched.isPoseSkipped;
           }
 
-          // 1. Real MediaPipe Face Inference
           let faceResult = lastFaceResult;
-          if (runFace) {
-            const t0 = performance.now();
-            faceResult = tracker.detect(feedCanvas, now);
-            faceInferMs = tracker.lastInferMs || (performance.now() - t0);
-            lastFaceResult = faceResult;
-            if (sc.scheduled && inferSched) inferSched.recordFaceResult(now, faceResult, faceInferMs);
-          }
-
-          // 2. Real MediaPipe Pose & Hand Inference
           let bodyResult = lastBodyResult;
-          if (runPose || runHands) {
-            const t0 = performance.now();
-            const rawBody = bodyTracker.detect(feedCanvas, now, {
-              runPose: runPose,
-              runHands: runHands
-            });
-            poseInferMs = rawBody.poseInferMs || 0;
-            handInferMs = rawBody.handInferMs || 0;
-            if (runPose) {
-              bodyResult.poses = rawBody.poses;
-              bodyResult.poseCount = rawBody.poseCount;
-              bodyResult.pose = rawBody.pose;
-              if (sc.scheduled && inferSched) inferSched.recordPoseResult(now, rawBody, poseInferMs);
+
+          if (sc.offloaded && workerManager) {
+            if (!workerManager.isBusy) {
+              const bmp = await createImageBitmap(feedCanvas);
+              workerManager.dispatchFrame({
+                bitmap: bmp,
+                timestampMs: now,
+                runFace: runFace,
+                runPose: runPose,
+                runHands: runHands
+              });
             }
-            if (runHands) {
-              bodyResult.hands = rawBody.hands;
-              bodyResult.handCount = rawBody.handCount;
-              bodyResult.handsRaw = rawBody.handsRaw;
-              if (sc.scheduled && inferSched) inferSched.recordHandResult(now, rawBody, handInferMs);
+            faceInferMs = workerManager.telemetry.faceInferMs;
+            poseInferMs = workerManager.telemetry.poseInferMs;
+            handInferMs = workerManager.telemetry.handInferMs;
+          } else {
+            // 1. Real MediaPipe Face Inference
+            if (runFace) {
+              const t0 = performance.now();
+              faceResult = tracker.detect(feedCanvas, now);
+              faceInferMs = tracker.lastInferMs || (performance.now() - t0);
+              lastFaceResult = faceResult;
+              if (sc.scheduled && inferSched) inferSched.recordFaceResult(now, faceResult, faceInferMs);
+            }
+
+            // 2. Real MediaPipe Pose & Hand Inference
+            if (runPose || runHands) {
+              const t0 = performance.now();
+              const rawBody = bodyTracker.detect(feedCanvas, now, {
+                runPose: runPose,
+                runHands: runHands
+              });
+              poseInferMs = rawBody.poseInferMs || 0;
+              handInferMs = rawBody.handInferMs || 0;
+              if (runPose) {
+                bodyResult.poses = rawBody.poses;
+                bodyResult.poseCount = rawBody.poseCount;
+                bodyResult.pose = rawBody.pose;
+                if (sc.scheduled && inferSched) inferSched.recordPoseResult(now, rawBody, poseInferMs);
+              }
+              if (runHands) {
+                bodyResult.hands = rawBody.hands;
+                bodyResult.handCount = rawBody.handCount;
+                bodyResult.handsRaw = rawBody.handsRaw;
+                if (sc.scheduled && inferSched) inferSched.recordHandResult(now, rawBody, handInferMs);
+              }
             }
           }
 
@@ -429,6 +495,12 @@
           });
         }
 
+        const workerTelem = (sc.offloaded && workerManager) ? { ...workerManager.telemetry } : null;
+        if (workerManager) {
+          workerManager.dispose();
+          workerManager = null;
+        }
+
         const summary = profiler.getSummary();
         const schedTelem = inferSched ? inferSched.getTelemetry() : null;
         results[sc.id] = {
@@ -438,7 +510,9 @@
           people: sc.people,
           targetFps: sc.targetFps,
           scheduled: !!sc.scheduled,
+          offloaded: !!sc.offloaded,
           inferenceTelemetry: schedTelem,
+          workerTelemetry: workerTelem,
           ...summary
         };
         log(`${sc.name}: Target: ${sc.targetFps}, Achieved Render FPS: ${summary.fps}, Skipped: ${summary.scheduler.skipped}, Total Frame: ${summary.stats.totalFrameMs.avg}ms (P95: ${summary.stats.totalFrameMs.p95}ms)`);

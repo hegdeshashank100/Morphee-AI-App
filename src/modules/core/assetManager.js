@@ -57,6 +57,24 @@ export class AssetManager {
   }
 
   /**
+   * Helper to normalize URLs for both http: (Vite dev) and file: (packaged desktop) protocols.
+   * @param {string} url
+   * @returns {string}
+   */
+  _resolveUrl(url) {
+    if (!url) return '';
+    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) {
+      return url;
+    }
+    const loc = (typeof window !== 'undefined' && window.location) ? window.location : ((typeof self !== 'undefined' && self.location) ? self.location : null);
+    if (loc && loc.protocol === 'file:') {
+      const clean = url.startsWith('/') ? url.slice(1) : url;
+      return new URL(clean, loc.href).href;
+    }
+    return url;
+  }
+
+  /**
    * Check whether a local URL/path is reachable.
    * Caches results so multiple checks do not induce redundant network round-trips.
    * @param {string} url
@@ -64,8 +82,9 @@ export class AssetManager {
    */
   async checkAvailability(url) {
     if (!url) return false;
-    if (this._availabilityCache.has(url)) {
-      return this._availabilityCache.get(url);
+    const resolvedUrl = this._resolveUrl(url);
+    if (this._availabilityCache.has(resolvedUrl)) {
+      return this._availabilityCache.get(resolvedUrl);
     }
 
     // Node.js environment check
@@ -79,11 +98,10 @@ export class AssetManager {
         const normalized = url.startsWith('/') ? url.slice(1) : url;
         const localPath = path.resolve(process.cwd(), 'public', normalized);
         const exists = fs.existsSync(localPath) && fs.statSync(localPath).size > 0;
-        this._availabilityCache.set(url, exists);
+        this._availabilityCache.set(resolvedUrl, exists);
         return exists;
       } catch {
-        // Fall back to false in node if file check fails
-        this._availabilityCache.set(url, false);
+        this._availabilityCache.set(resolvedUrl, false);
         return false;
       }
     }
@@ -94,34 +112,19 @@ export class AssetManager {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), this._probeTimeoutMs);
         
-        // Use HEAD to avoid downloading large payload just for reachability check
-        const response = await fetch(url, {
-          method: 'HEAD',
+        const response = await fetch(resolvedUrl, {
+          method: 'GET',
+          headers: { Range: 'bytes=0-10' },
           signal: controller.signal
         });
         clearTimeout(timeoutId);
 
-        const ok = response.ok;
-        this._availabilityCache.set(url, ok);
+        const ok = response.ok || response.status === 200 || response.status === 206 || (response.status === 0 && resolvedUrl.startsWith('file:'));
+        this._availabilityCache.set(resolvedUrl, ok);
         return ok;
       } catch {
-        // Fallback: in case HEAD is not supported on certain dev servers, try GET with small Range
-        try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), this._probeTimeoutMs);
-          const response = await fetch(url, {
-            method: 'GET',
-            headers: { Range: 'bytes=0-10' },
-            signal: controller.signal
-          });
-          clearTimeout(timeoutId);
-          const ok = response.ok || response.status === 206;
-          this._availabilityCache.set(url, ok);
-          return ok;
-        } catch {
-          this._availabilityCache.set(url, false);
-          return false;
-        }
+        this._availabilityCache.set(resolvedUrl, false);
+        return false;
       }
     }
 
@@ -137,14 +140,14 @@ export class AssetManager {
       return ASSET_PATHS.wasm.fallback;
     }
 
-    // Test reachability of the primary internal js file
-    const probeTarget = `${ASSET_PATHS.wasm.local}/vision_wasm_internal.js`;
+    const localResolved = this._resolveUrl(ASSET_PATHS.wasm.local);
+    const probeTarget = `${localResolved}/vision_wasm_internal.js`;
     const isAvailable = await this.checkAvailability(probeTarget);
     if (isAvailable) {
-      return ASSET_PATHS.wasm.local;
+      return localResolved;
     }
 
-    console.warn(`[AssetManager] Local WASM not available at ${ASSET_PATHS.wasm.local}, falling back to remote CDN.`);
+    console.warn(`[AssetManager] Local WASM not available at ${localResolved}, falling back to remote CDN.`);
     return ASSET_PATHS.wasm.fallback;
   }
 
@@ -163,12 +166,13 @@ export class AssetManager {
       return config.fallback;
     }
 
-    const isAvailable = await this.checkAvailability(config.local);
+    const localResolved = this._resolveUrl(config.local);
+    const isAvailable = await this.checkAvailability(localResolved);
     if (isAvailable) {
-      return config.local;
+      return localResolved;
     }
 
-    console.warn(`[AssetManager] Local model "${modelKey}" not found at ${config.local}, falling back to remote URL.`);
+    console.warn(`[AssetManager] Local model "${modelKey}" not found at ${localResolved}, falling back to remote URL.`);
     return config.fallback;
   }
 
@@ -183,9 +187,10 @@ export class AssetManager {
 
     if (config) {
       if (this._preferLocal) {
-        const isAvailable = await this.checkAvailability(config.local);
+        const localResolved = this._resolveUrl(config.local);
+        const isAvailable = await this.checkAvailability(localResolved);
         if (isAvailable) {
-          return config.local;
+          return localResolved;
         }
       }
       return config.fallback;
@@ -194,8 +199,9 @@ export class AssetManager {
     // If avatar definition has a direct URL, respect it
     if (typeof avatarOrId === 'object' && avatarOrId.url) {
       if (avatarOrId.localUrl && this._preferLocal) {
-        const isAvailable = await this.checkAvailability(avatarOrId.localUrl);
-        if (isAvailable) return avatarOrId.localUrl;
+        const localResolved = this._resolveUrl(avatarOrId.localUrl);
+        const isAvailable = await this.checkAvailability(localResolved);
+        if (isAvailable) return localResolved;
       }
       return avatarOrId.url;
     }
