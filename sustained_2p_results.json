@@ -1,0 +1,1579 @@
+{
+  "scenario": "2P_SUSTAINED",
+  "requestedPeople": 2,
+  "durationSec": 300,
+  "targetFps": 60,
+  "isLiveWebcam": false,
+  "totalFramesMeasured": 43137,
+  "totalFramesRendered": 17979,
+  "achievedRenderFps": 59.9,
+  "achievedFaceInferenceFps": 143.8,
+  "achievedPoseInferenceFps": 143.8,
+  "achievedHandInferenceFps": 143.8,
+  "frameIntervalMs": {
+    "avg": 18.14,
+    "median": 18.1,
+    "p95": 21.23,
+    "p99": 21.53,
+    "min": 14.67,
+    "max": 332.9
+  },
+  "frameLatencyMs": {
+    "avg": 1.91,
+    "median": 0.3,
+    "p95": 4.6,
+    "p99": 5.1,
+    "min": 0,
+    "max": 331.9
+  },
+  "mainThreadBlockingMs": {
+    "avg": 1.91,
+    "median": 0.3,
+    "p95": 4.6,
+    "p99": 5.1,
+    "min": 0,
+    "max": 331.9
+  },
+  "workerComputeMs": {
+    "avg": 20.27,
+    "median": 19.4,
+    "p95": 25,
+    "p99": 26.5,
+    "min": 11.6,
+    "max": 1112.9
+  },
+  "memory": {
+    "initialMb": 103.55,
+    "finalMb": 51.61,
+    "peakMb": 103.55,
+    "growthMb": -51.94,
+    "growthRateMbPerMin": -10.39,
+    "samplesCount": 300,
+    "timeSeries": [
+      {
+        "timeSec": 0,
+        "usedMb": 103.55,
+        "totalMb": 116.07
+      },
+      {
+        "timeSec": 1.0064000000003726,
+        "usedMb": 66.17,
+        "totalMb": 78.98
+      },
+      {
+        "timeSec": 2.0062000000001863,
+        "usedMb": 62.13,
+        "totalMb": 86.09
+      },
+      {
+        "timeSec": 3.007,
+        "usedMb": 34.95,
+        "totalMb": 53.15
+      },
+      {
+        "timeSec": 4.006400000000372,
+        "usedMb": 34.84,
+        "totalMb": 53.15
+      },
+      {
+        "timeSec": 5.0085,
+        "usedMb": 33.91,
+        "totalMb": 53.15
+      },
+      {
+        "timeSec": 6.008600000000559,
+        "usedMb": 30.81,
+        "totalMb": 53.15
+      },
+      {
+        "timeSec": 7.008600000000559,
+        "usedMb": 29.6,
+        "totalMb": 53.15
+      },
+      {
+        "timeSec": 8.0085,
+        "usedMb": 41.63,
+        "totalMb": 53.15
+      },
+      {
+        "timeSec": 9.008600000000559,
+        "usedMb": 34.19,
+        "totalMb": 53.9
+      },
+      {
+        "timeSec": 10.008600000000559,
+        "usedMb": 35.86,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 11.008799999999814,
+        "usedMb": 41.59,
+        "totalMb": 65.4
+      },
+      {
+        "timeSec": 12.019700000000187,
+        "usedMb": 39.27,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 13.019700000000187,
+        "usedMb": 38.16,
+        "totalMb": 65.4
+      },
+      {
+        "timeSec": 14.02,
+        "usedMb": 37.1,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 15.019799999999814,
+        "usedMb": 35.96,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 16.020200000000187,
+        "usedMb": 34.95,
+        "totalMb": 64.65
+      },
+      {
+        "timeSec": 17.02260000000056,
+        "usedMb": 33.91,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 18.022700000000185,
+        "usedMb": 32.77,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 19.0335,
+        "usedMb": 31.67,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 20.033900000000372,
+        "usedMb": 30.6,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 21.0365,
+        "usedMb": 38.34,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 22.043700000000186,
+        "usedMb": 34.1,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 23.04360000000056,
+        "usedMb": 31.92,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 24.0435,
+        "usedMb": 30.88,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 25.043700000000186,
+        "usedMb": 30.8,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 26.0435,
+        "usedMb": 29.75,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 27.044200000000185,
+        "usedMb": 28.71,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 28.054299999999813,
+        "usedMb": 28.62,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 29.054299999999813,
+        "usedMb": 40.56,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 30.0545,
+        "usedMb": 39.58,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 31.054400000000374,
+        "usedMb": 37.73,
+        "totalMb": 66.15
+      },
+      {
+        "timeSec": 32.05490000000037,
+        "usedMb": 36.59,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 33.05470000000019,
+        "usedMb": 35.55,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 34.05729999999981,
+        "usedMb": 34.53,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 35.05740000000037,
+        "usedMb": 33.58,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 36.05729999999981,
+        "usedMb": 36.91,
+        "totalMb": 65.65
+      },
+      {
+        "timeSec": 37.05740000000037,
+        "usedMb": 35.84,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 38.05760000000056,
+        "usedMb": 32.68,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 39.05740000000037,
+        "usedMb": 37.2,
+        "totalMb": 65.4
+      },
+      {
+        "timeSec": 40.05740000000037,
+        "usedMb": 37.39,
+        "totalMb": 65.65
+      },
+      {
+        "timeSec": 41.068700000000185,
+        "usedMb": 37.2,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 42.06879999999981,
+        "usedMb": 36.16,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 43.06860000000056,
+        "usedMb": 35.03,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 44.06879999999981,
+        "usedMb": 31.9,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 45.06860000000056,
+        "usedMb": 29.82,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 46.071400000000374,
+        "usedMb": 41.79,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 47.0715,
+        "usedMb": 44.42,
+        "totalMb": 65.65
+      },
+      {
+        "timeSec": 48.07840000000037,
+        "usedMb": 38.17,
+        "totalMb": 65.9
+      },
+      {
+        "timeSec": 49.0785,
+        "usedMb": 43.74,
+        "totalMb": 65.65
+      },
+      {
+        "timeSec": 50.078600000000556,
+        "usedMb": 42.71,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 51.08440000000037,
+        "usedMb": 41.51,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 52.0895,
+        "usedMb": 40.44,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 53.090600000000556,
+        "usedMb": 39.47,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 54.09220000000018,
+        "usedMb": 36.32,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 55.092400000000374,
+        "usedMb": 36.51,
+        "totalMb": 65.9
+      },
+      {
+        "timeSec": 56.092400000000374,
+        "usedMb": 48.31,
+        "totalMb": 65.91
+      },
+      {
+        "timeSec": 57.09229999999982,
+        "usedMb": 37.51,
+        "totalMb": 65.4
+      },
+      {
+        "timeSec": 58.09229999999982,
+        "usedMb": 38.93,
+        "totalMb": 65.9
+      },
+      {
+        "timeSec": 59.10360000000056,
+        "usedMb": 38.62,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 60.10370000000019,
+        "usedMb": 36.57,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 61.106200000000186,
+        "usedMb": 35.5,
+        "totalMb": 64.9
+      },
+      {
+        "timeSec": 62.10640000000037,
+        "usedMb": 43.33,
+        "totalMb": 65.15
+      },
+      {
+        "timeSec": 63.1065,
+        "usedMb": 43.78,
+        "totalMb": 65.9
+      },
+      {
+        "timeSec": 64.1065,
+        "usedMb": 38.26,
+        "totalMb": 65.4
+      },
+      {
+        "timeSec": 65.11770000000018,
+        "usedMb": 37.06,
+        "totalMb": 65.4
+      },
+      {
+        "timeSec": 66.11790000000038,
+        "usedMb": 39.53,
+        "totalMb": 65.9
+      },
+      {
+        "timeSec": 67.11890000000037,
+        "usedMb": 38.19,
+        "totalMb": 65.91
+      },
+      {
+        "timeSec": 68.12020000000018,
+        "usedMb": 36.4,
+        "totalMb": 65.9
+      },
+      {
+        "timeSec": 69.12040000000037,
+        "usedMb": 41.96,
+        "totalMb": 65.65
+      },
+      {
+        "timeSec": 70.12029999999982,
+        "usedMb": 36.89,
+        "totalMb": 65.65
+      },
+      {
+        "timeSec": 71.12040000000037,
+        "usedMb": 35.83,
+        "totalMb": 65.9
+      },
+      {
+        "timeSec": 72.12020000000018,
+        "usedMb": 39.38,
+        "totalMb": 66.15
+      },
+      {
+        "timeSec": 73.12020000000018,
+        "usedMb": 35,
+        "totalMb": 65.9
+      },
+      {
+        "timeSec": 74.12020000000018,
+        "usedMb": 40.6,
+        "totalMb": 65.9
+      },
+      {
+        "timeSec": 75.12020000000018,
+        "usedMb": 40.84,
+        "totalMb": 66.4
+      },
+      {
+        "timeSec": 76.12029999999982,
+        "usedMb": 35.47,
+        "totalMb": 66.15
+      },
+      {
+        "timeSec": 77.12729999999982,
+        "usedMb": 34.43,
+        "totalMb": 65.65
+      },
+      {
+        "timeSec": 78.13810000000056,
+        "usedMb": 34.25,
+        "totalMb": 65.65
+      },
+      {
+        "timeSec": 79.13860000000057,
+        "usedMb": 33.21,
+        "totalMb": 65.65
+      },
+      {
+        "timeSec": 80.14110000000056,
+        "usedMb": 31.14,
+        "totalMb": 65.65
+      },
+      {
+        "timeSec": 81.15240000000037,
+        "usedMb": 31.05,
+        "totalMb": 65.65
+      },
+      {
+        "timeSec": 82.15520000000019,
+        "usedMb": 43.01,
+        "totalMb": 65.66
+      },
+      {
+        "timeSec": 83.15510000000056,
+        "usedMb": 51.16,
+        "totalMb": 79.15
+      },
+      {
+        "timeSec": 84.15510000000056,
+        "usedMb": 46.79,
+        "totalMb": 87.9
+      },
+      {
+        "timeSec": 85.15510000000056,
+        "usedMb": 44.6,
+        "totalMb": 87.65
+      },
+      {
+        "timeSec": 86.15510000000056,
+        "usedMb": 39.38,
+        "totalMb": 87.9
+      },
+      {
+        "timeSec": 87.15520000000019,
+        "usedMb": 37.12,
+        "totalMb": 88.4
+      },
+      {
+        "timeSec": 88.15510000000056,
+        "usedMb": 36.2,
+        "totalMb": 88.9
+      },
+      {
+        "timeSec": 89.15510000000056,
+        "usedMb": 54.67,
+        "totalMb": 88.9
+      },
+      {
+        "timeSec": 90.16220000000018,
+        "usedMb": 33.39,
+        "totalMb": 88.9
+      },
+      {
+        "timeSec": 91.16210000000056,
+        "usedMb": 33.29,
+        "totalMb": 90.15
+      },
+      {
+        "timeSec": 92.16229999999982,
+        "usedMb": 46.1,
+        "totalMb": 90.91
+      },
+      {
+        "timeSec": 93.17479999999982,
+        "usedMb": 48.94,
+        "totalMb": 90.65
+      },
+      {
+        "timeSec": 94.176,
+        "usedMb": 47.96,
+        "totalMb": 90.15
+      },
+      {
+        "timeSec": 95.187,
+        "usedMb": 46.79,
+        "totalMb": 90.65
+      },
+      {
+        "timeSec": 96.187,
+        "usedMb": 45.73,
+        "totalMb": 90.15
+      },
+      {
+        "timeSec": 97.187,
+        "usedMb": 43.62,
+        "totalMb": 90.65
+      },
+      {
+        "timeSec": 98.18720000000019,
+        "usedMb": 42.41,
+        "totalMb": 90.4
+      },
+      {
+        "timeSec": 99.18990000000038,
+        "usedMb": 41.5,
+        "totalMb": 90.4
+      },
+      {
+        "timeSec": 100.19,
+        "usedMb": 41.53,
+        "totalMb": 90.4
+      },
+      {
+        "timeSec": 101.20110000000057,
+        "usedMb": 41.36,
+        "totalMb": 90.4
+      },
+      {
+        "timeSec": 102.20090000000037,
+        "usedMb": 39.32,
+        "totalMb": 90.65
+      },
+      {
+        "timeSec": 103.204,
+        "usedMb": 39.33,
+        "totalMb": 90.65
+      },
+      {
+        "timeSec": 104.21090000000038,
+        "usedMb": 39.34,
+        "totalMb": 90.65
+      },
+      {
+        "timeSec": 105.22190000000037,
+        "usedMb": 37.41,
+        "totalMb": 91
+      },
+      {
+        "timeSec": 106.22210000000055,
+        "usedMb": 37.32,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 107.222,
+        "usedMb": 48.54,
+        "totalMb": 92.18
+      },
+      {
+        "timeSec": 108.22260000000055,
+        "usedMb": 47.33,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 109.22210000000055,
+        "usedMb": 43.09,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 110.22229999999982,
+        "usedMb": 40.93,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 111.22479999999982,
+        "usedMb": 34.52,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 112.22490000000037,
+        "usedMb": 29.27,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 113.22470000000018,
+        "usedMb": 41.11,
+        "totalMb": 91.19
+      },
+      {
+        "timeSec": 114.22479999999982,
+        "usedMb": 36.76,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 115.2357000000002,
+        "usedMb": 57.64,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 116.23560000000056,
+        "usedMb": 55.53,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 117.23640000000037,
+        "usedMb": 40.45,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 118.23629999999982,
+        "usedMb": 34.09,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 119.2357000000002,
+        "usedMb": 32.88,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 120.23890000000037,
+        "usedMb": 55.07,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 121.23879999999981,
+        "usedMb": 52.91,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 122.23890000000037,
+        "usedMb": 47.45,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 123.239,
+        "usedMb": 37.93,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 124.2387000000002,
+        "usedMb": 36.72,
+        "totalMb": 90.68
+      },
+      {
+        "timeSec": 125.23879999999981,
+        "usedMb": 35.68,
+        "totalMb": 90.68
+      },
+      {
+        "timeSec": 126.23879999999981,
+        "usedMb": 30.4,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 127.23910000000056,
+        "usedMb": 29.28,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 128.24979999999982,
+        "usedMb": 42.07,
+        "totalMb": 91.19
+      },
+      {
+        "timeSec": 129.25270000000017,
+        "usedMb": 38.83,
+        "totalMb": 90.93
+      },
+      {
+        "timeSec": 130.25270000000017,
+        "usedMb": 59.92,
+        "totalMb": 90.93
+      },
+      {
+        "timeSec": 131.25990000000039,
+        "usedMb": 58.85,
+        "totalMb": 90.93
+      },
+      {
+        "timeSec": 132.25970000000018,
+        "usedMb": 56.81,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 133.2597999999998,
+        "usedMb": 55.73,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 134.2705,
+        "usedMb": 55.59,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 135.27090000000038,
+        "usedMb": 50.2,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 136.27110000000056,
+        "usedMb": 43.74,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 137.27360000000056,
+        "usedMb": 57.16,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 138.27360000000056,
+        "usedMb": 43.25,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 139.27360000000056,
+        "usedMb": 30.32,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 140.27360000000056,
+        "usedMb": 42.23,
+        "totalMb": 92.44
+      },
+      {
+        "timeSec": 141.28490000000036,
+        "usedMb": 52.26,
+        "totalMb": 92.93
+      },
+      {
+        "timeSec": 142.28490000000036,
+        "usedMb": 51.17,
+        "totalMb": 90.93
+      },
+      {
+        "timeSec": 143.28490000000036,
+        "usedMb": 50.12,
+        "totalMb": 90.93
+      },
+      {
+        "timeSec": 144.28590000000037,
+        "usedMb": 54.86,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 145.28490000000036,
+        "usedMb": 32.3,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 146.28490000000036,
+        "usedMb": 30.24,
+        "totalMb": 90.68
+      },
+      {
+        "timeSec": 147.28520000000017,
+        "usedMb": 29.2,
+        "totalMb": 90.93
+      },
+      {
+        "timeSec": 148.2877000000002,
+        "usedMb": 41.1,
+        "totalMb": 91.19
+      },
+      {
+        "timeSec": 149.28760000000057,
+        "usedMb": 40.18,
+        "totalMb": 91.19
+      },
+      {
+        "timeSec": 150.2877000000002,
+        "usedMb": 39.99,
+        "totalMb": 90.93
+      },
+      {
+        "timeSec": 151.28760000000057,
+        "usedMb": 58.76,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 152.2877000000002,
+        "usedMb": 57.61,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 153.2947999999998,
+        "usedMb": 56.61,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 154.30570000000017,
+        "usedMb": 56.5,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 155.3057999999998,
+        "usedMb": 54.46,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 156.30860000000055,
+        "usedMb": 49.16,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 157.3085,
+        "usedMb": 48.51,
+        "totalMb": 91.95
+      },
+      {
+        "timeSec": 158.3085,
+        "usedMb": 43.23,
+        "totalMb": 91.86
+      },
+      {
+        "timeSec": 159.31979999999982,
+        "usedMb": 32.57,
+        "totalMb": 92.68
+      },
+      {
+        "timeSec": 160.31979999999982,
+        "usedMb": 44.45,
+        "totalMb": 92.7
+      },
+      {
+        "timeSec": 161.3225,
+        "usedMb": 57.19,
+        "totalMb": 93.18
+      },
+      {
+        "timeSec": 162.32260000000056,
+        "usedMb": 41.27,
+        "totalMb": 92.68
+      },
+      {
+        "timeSec": 163.3227000000002,
+        "usedMb": 53.1,
+        "totalMb": 92.7
+      },
+      {
+        "timeSec": 164.334,
+        "usedMb": 37,
+        "totalMb": 93.18
+      },
+      {
+        "timeSec": 165.33640000000037,
+        "usedMb": 54.67,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 166.3365,
+        "usedMb": 45.03,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 167.33640000000037,
+        "usedMb": 49.91,
+        "totalMb": 93.18
+      },
+      {
+        "timeSec": 168.3365,
+        "usedMb": 43.38,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 169.3365,
+        "usedMb": 40.19,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 170.33660000000057,
+        "usedMb": 34.86,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 171.34370000000018,
+        "usedMb": 46.79,
+        "totalMb": 91.95
+      },
+      {
+        "timeSec": 172.34360000000055,
+        "usedMb": 60.22,
+        "totalMb": 92.93
+      },
+      {
+        "timeSec": 173.34370000000018,
+        "usedMb": 41.97,
+        "totalMb": 92.93
+      },
+      {
+        "timeSec": 174.35429999999982,
+        "usedMb": 40.91,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 175.35460000000054,
+        "usedMb": 40.72,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 176.35429999999982,
+        "usedMb": 54.05,
+        "totalMb": 92.18
+      },
+      {
+        "timeSec": 177.3547999999998,
+        "usedMb": 53.02,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 178.35490000000038,
+        "usedMb": 51.99,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 179.35460000000054,
+        "usedMb": 50.96,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 180.355,
+        "usedMb": 50.79,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 181.3575,
+        "usedMb": 48.89,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 182.35740000000038,
+        "usedMb": 48.72,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 183.3682999999998,
+        "usedMb": 36.93,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 184.36840000000038,
+        "usedMb": 35.81,
+        "totalMb": 90.93
+      },
+      {
+        "timeSec": 185.36840000000038,
+        "usedMb": 32.73,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 186.3715,
+        "usedMb": 31.67,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 187.37129999999982,
+        "usedMb": 30.64,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 188.37310000000056,
+        "usedMb": 28.58,
+        "totalMb": 91.18
+      },
+      {
+        "timeSec": 189.37860000000055,
+        "usedMb": 40.42,
+        "totalMb": 91.21
+      },
+      {
+        "timeSec": 190.3892000000002,
+        "usedMb": 37.1,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 191.39220000000017,
+        "usedMb": 42.95,
+        "totalMb": 92.18
+      },
+      {
+        "timeSec": 192.3922999999998,
+        "usedMb": 32.33,
+        "totalMb": 92.18
+      },
+      {
+        "timeSec": 193.3922999999998,
+        "usedMb": 43.55,
+        "totalMb": 92.68
+      },
+      {
+        "timeSec": 194.3922999999998,
+        "usedMb": 41.39,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 195.3922999999998,
+        "usedMb": 38.21,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 196.4035,
+        "usedMb": 37.81,
+        "totalMb": 92.18
+      },
+      {
+        "timeSec": 197.40360000000055,
+        "usedMb": 35.65,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 198.4032999999998,
+        "usedMb": 31.34,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 199.4032999999998,
+        "usedMb": 43.22,
+        "totalMb": 91.71
+      },
+      {
+        "timeSec": 200.40340000000037,
+        "usedMb": 56.44,
+        "totalMb": 92.18
+      },
+      {
+        "timeSec": 201.40620000000018,
+        "usedMb": 55.58,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 202.40620000000018,
+        "usedMb": 49.09,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 203.40620000000018,
+        "usedMb": 45.85,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 204.4175,
+        "usedMb": 34,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 205.41760000000056,
+        "usedMb": 47.26,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 206.4175,
+        "usedMb": 59.1,
+        "totalMb": 93.21
+      },
+      {
+        "timeSec": 207.4177999999998,
+        "usedMb": 41.46,
+        "totalMb": 93.18
+      },
+      {
+        "timeSec": 208.41760000000056,
+        "usedMb": 39.32,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 209.4202000000002,
+        "usedMb": 36.22,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 210.4272999999998,
+        "usedMb": 48.55,
+        "totalMb": 92.68
+      },
+      {
+        "timeSec": 211.4272000000002,
+        "usedMb": 60.47,
+        "totalMb": 93.46
+      },
+      {
+        "timeSec": 212.43810000000056,
+        "usedMb": 40.93,
+        "totalMb": 92.68
+      },
+      {
+        "timeSec": 213.44110000000055,
+        "usedMb": 55.54,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 214.44110000000055,
+        "usedMb": 49.18,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 215.44110000000055,
+        "usedMb": 48.01,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 216.45240000000038,
+        "usedMb": 48.04,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 217.455,
+        "usedMb": 34.22,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 218.462,
+        "usedMb": 49.59,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 219.46210000000056,
+        "usedMb": 40.04,
+        "totalMb": 92.18
+      },
+      {
+        "timeSec": 220.462,
+        "usedMb": 38.83,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 221.4622000000002,
+        "usedMb": 37.8,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 222.4732000000002,
+        "usedMb": 31.35,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 223.474,
+        "usedMb": 30.23,
+        "totalMb": 91.43
+      },
+      {
+        "timeSec": 224.4732000000002,
+        "usedMb": 42.03,
+        "totalMb": 91.46
+      },
+      {
+        "timeSec": 225.4727999999998,
+        "usedMb": 38.94,
+        "totalMb": 91.68
+      },
+      {
+        "timeSec": 226.47340000000037,
+        "usedMb": 49.41,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 227.4732000000002,
+        "usedMb": 61.32,
+        "totalMb": 93.46
+      },
+      {
+        "timeSec": 228.473,
+        "usedMb": 37.72,
+        "totalMb": 92.93
+      },
+      {
+        "timeSec": 229.47340000000037,
+        "usedMb": 55.42,
+        "totalMb": 92.18
+      },
+      {
+        "timeSec": 230.47310000000056,
+        "usedMb": 48.02,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 231.4732000000002,
+        "usedMb": 39.35,
+        "totalMb": 92.43
+      },
+      {
+        "timeSec": 232.476,
+        "usedMb": 35.33,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 233.476,
+        "usedMb": 52.77,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 234.4875,
+        "usedMb": 51.56,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 235.48990000000038,
+        "usedMb": 49.59,
+        "totalMb": 91.93
+      },
+      {
+        "timeSec": 236.50160000000056,
+        "usedMb": 49.59,
+        "totalMb": 92.19
+      },
+      {
+        "timeSec": 237.50129999999982,
+        "usedMb": 61.84,
+        "totalMb": 94.11
+      },
+      {
+        "timeSec": 238.50160000000056,
+        "usedMb": 29.51,
+        "totalMb": 93.32
+      },
+      {
+        "timeSec": 239.50120000000018,
+        "usedMb": 41.35,
+        "totalMb": 93.35
+      },
+      {
+        "timeSec": 240.50090000000037,
+        "usedMb": 40.26,
+        "totalMb": 91.32
+      },
+      {
+        "timeSec": 241.50090000000037,
+        "usedMb": 53.61,
+        "totalMb": 92.07
+      },
+      {
+        "timeSec": 242.50120000000018,
+        "usedMb": 51.57,
+        "totalMb": 92.32
+      },
+      {
+        "timeSec": 243.50110000000055,
+        "usedMb": 58.41,
+        "totalMb": 92.82
+      },
+      {
+        "timeSec": 244.50090000000037,
+        "usedMb": 57.2,
+        "totalMb": 91.82
+      },
+      {
+        "timeSec": 245.504,
+        "usedMb": 54.11,
+        "totalMb": 91.82
+      },
+      {
+        "timeSec": 246.50390000000039,
+        "usedMb": 44.56,
+        "totalMb": 92.57
+      },
+      {
+        "timeSec": 247.504,
+        "usedMb": 42.32,
+        "totalMb": 92.07
+      },
+      {
+        "timeSec": 248.504,
+        "usedMb": 54.24,
+        "totalMb": 93.1
+      },
+      {
+        "timeSec": 249.51110000000057,
+        "usedMb": 40.48,
+        "totalMb": 92.82
+      },
+      {
+        "timeSec": 250.51110000000057,
+        "usedMb": 42.11,
+        "totalMb": 92.82
+      },
+      {
+        "timeSec": 251.51120000000017,
+        "usedMb": 50.13,
+        "totalMb": 93.75
+      },
+      {
+        "timeSec": 252.511,
+        "usedMb": 30.87,
+        "totalMb": 93.25
+      },
+      {
+        "timeSec": 253.51110000000057,
+        "usedMb": 29.83,
+        "totalMb": 91.75
+      },
+      {
+        "timeSec": 254.51110000000057,
+        "usedMb": 28.8,
+        "totalMb": 91.75
+      },
+      {
+        "timeSec": 255.5112999999998,
+        "usedMb": 40.6,
+        "totalMb": 91.78
+      },
+      {
+        "timeSec": 256.51110000000057,
+        "usedMb": 40.44,
+        "totalMb": 91.75
+      },
+      {
+        "timeSec": 257.51110000000057,
+        "usedMb": 37.85,
+        "totalMb": 92.5
+      },
+      {
+        "timeSec": 258.51129999999984,
+        "usedMb": 42.65,
+        "totalMb": 92.75
+      },
+      {
+        "timeSec": 259.5226000000006,
+        "usedMb": 55.38,
+        "totalMb": 93.28
+      },
+      {
+        "timeSec": 260.5247999999998,
+        "usedMb": 56.02,
+        "totalMb": 93.5
+      },
+      {
+        "timeSec": 261.5247999999998,
+        "usedMb": 54.26,
+        "totalMb": 93.5
+      },
+      {
+        "timeSec": 262.527,
+        "usedMb": 28.71,
+        "totalMb": 93.5
+      },
+      {
+        "timeSec": 263.53640000000036,
+        "usedMb": 41.5,
+        "totalMb": 93.53
+      },
+      {
+        "timeSec": 264.53590000000037,
+        "usedMb": 52.62,
+        "totalMb": 93.25
+      },
+      {
+        "timeSec": 265.5357999999998,
+        "usedMb": 51.56,
+        "totalMb": 91.75
+      },
+      {
+        "timeSec": 266.5362000000002,
+        "usedMb": 53.06,
+        "totalMb": 92.5
+      },
+      {
+        "timeSec": 267.53890000000035,
+        "usedMb": 35,
+        "totalMb": 93.25
+      },
+      {
+        "timeSec": 268.5387999999998,
+        "usedMb": 46.79,
+        "totalMb": 93.28
+      },
+      {
+        "timeSec": 269.53890000000035,
+        "usedMb": 54.83,
+        "totalMb": 93
+      },
+      {
+        "timeSec": 270.53890000000035,
+        "usedMb": 55.31,
+        "totalMb": 93
+      },
+      {
+        "timeSec": 271.55010000000055,
+        "usedMb": 41.9,
+        "totalMb": 94.78
+      },
+      {
+        "timeSec": 272.5527999999998,
+        "usedMb": 60.17,
+        "totalMb": 93.25
+      },
+      {
+        "timeSec": 273.5597999999998,
+        "usedMb": 45.29,
+        "totalMb": 92.75
+      },
+      {
+        "timeSec": 274.5597999999998,
+        "usedMb": 35.76,
+        "totalMb": 92.75
+      },
+      {
+        "timeSec": 275.5597999999998,
+        "usedMb": 33.57,
+        "totalMb": 92
+      },
+      {
+        "timeSec": 276.57110000000057,
+        "usedMb": 32.96,
+        "totalMb": 93.25
+      },
+      {
+        "timeSec": 277.5709000000004,
+        "usedMb": 44.71,
+        "totalMb": 93.28
+      },
+      {
+        "timeSec": 278.57379999999984,
+        "usedMb": 36.27,
+        "totalMb": 92.75
+      },
+      {
+        "timeSec": 279.57379999999984,
+        "usedMb": 48.85,
+        "totalMb": 93.5
+      },
+      {
+        "timeSec": 280.57360000000057,
+        "usedMb": 60.74,
+        "totalMb": 94.03
+      },
+      {
+        "timeSec": 281.5851000000006,
+        "usedMb": 40.5,
+        "totalMb": 94
+      },
+      {
+        "timeSec": 282.5876000000006,
+        "usedMb": 58.23,
+        "totalMb": 92.25
+      },
+      {
+        "timeSec": 283.5947999999998,
+        "usedMb": 48,
+        "totalMb": 93.5
+      },
+      {
+        "timeSec": 284.5947999999998,
+        "usedMb": 34.16,
+        "totalMb": 93
+      },
+      {
+        "timeSec": 285.6057000000002,
+        "usedMb": 29.59,
+        "totalMb": 92.5
+      },
+      {
+        "timeSec": 286.6057000000002,
+        "usedMb": 41.36,
+        "totalMb": 92.53
+      },
+      {
+        "timeSec": 287.6085,
+        "usedMb": 54.96,
+        "totalMb": 93
+      },
+      {
+        "timeSec": 288.6085,
+        "usedMb": 32.01,
+        "totalMb": 93.5
+      },
+      {
+        "timeSec": 289.6085,
+        "usedMb": 43.86,
+        "totalMb": 93.53
+      },
+      {
+        "timeSec": 290.6195,
+        "usedMb": 54.72,
+        "totalMb": 93
+      },
+      {
+        "timeSec": 291.62,
+        "usedMb": 66.47,
+        "totalMb": 97.78
+      },
+      {
+        "timeSec": 292.6195,
+        "usedMb": 56.35,
+        "totalMb": 94
+      },
+      {
+        "timeSec": 293.6197000000002,
+        "usedMb": 42.05,
+        "totalMb": 94.78
+      },
+      {
+        "timeSec": 294.6225,
+        "usedMb": 37.86,
+        "totalMb": 93.75
+      },
+      {
+        "timeSec": 295.6225,
+        "usedMb": 29.77,
+        "totalMb": 94
+      },
+      {
+        "timeSec": 296.6225,
+        "usedMb": 41.63,
+        "totalMb": 94.03
+      },
+      {
+        "timeSec": 297.6225,
+        "usedMb": 53.83,
+        "totalMb": 93.5
+      },
+      {
+        "timeSec": 298.6225,
+        "usedMb": 52.73,
+        "totalMb": 92
+      },
+      {
+        "timeSec": 299.6227000000002,
+        "usedMb": 51.61,
+        "totalMb": 92
+      }
+    ]
+  },
+  "workerTelemetry": {
+    "status": "TERMINATED",
+    "activeDelegate": "GPU",
+    "generationId": 1,
+    "inFlightSequence": 12956,
+    "roundTripMs": 19.700000000186265,
+    "workerComputeMs": 19.5,
+    "faceInferMs": 3.5,
+    "poseInferMs": 5.300000000745058,
+    "handInferMs": 10.699999999254942,
+    "dispatchedFrames": 12956,
+    "completedFrames": 12955,
+    "droppedFrames": 0,
+    "staleResultsRejected": 0,
+    "stallRecoveryCount": 0
+  },
+  "trackingIntegrity": {
+    "invariantViolations": 0,
+    "totalTracksCreated": 2,
+    "trackIdSwitches": 0,
+    "reacquisitionsTotal": 0,
+    "lostFramesTotal": 0
+  },
+  "status": "PASS"
+}

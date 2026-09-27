@@ -189,6 +189,22 @@ export class PersonTracker {
    */
   setMaxPeople(num) {
     this.maxPeople = Math.max(1, parseInt(num, 10) || 4);
+    if (this.tracks.size > this.maxPeople) {
+      // Prioritize active tracked persons over coasting, then by age/confidence
+      const sorted = Array.from(this.tracks.values()).sort((a, b) => {
+        const stateWeight = (s) => (s === 'TRACKED' || s === 'REACQUIRED') ? 2 : (s === 'INIT' ? 1 : 0);
+        const wDiff = stateWeight(b.state) - stateWeight(a.state);
+        if (wDiff !== 0) return wDiff;
+        return (b.confidence - a.confidence) || (b.totalTrackedFrames - a.totalTrackedFrames);
+      });
+      const toKeep = new Set(sorted.slice(0, this.maxPeople).map(t => t.trackId));
+      for (const [id, track] of this.tracks.entries()) {
+        if (!toKeep.has(id)) {
+          track.state = 'TERMINATED';
+          this.tracks.delete(id);
+        }
+      }
+    }
   }
 
   /**

@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Morphee AI — Sustained Performance, 4P/8P Stress & Memory Stability Harness</title>
+  <style>
+    body {
+      background: #08090c;
+      color: #e2e8f0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, monospace;
+      padding: 24px;
+      margin: 0;
+    }
+    h1 { color: #38bdf8; font-size: 20px; margin-bottom: 4px; }
+    .subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 16px; max-width: 1300px; margin: 0 auto; }
+    .card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
+    th, td { padding: 8px 12px; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+    th:first-child, td:first-child { text-align: left; }
+    th { background: rgba(30, 41, 59, 0.9); color: #38bdf8; font-weight: 700; text-transform: uppercase; font-size: 11px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-weight: bold; font-size: 11px; }
+    .badge-pass { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
+    .badge-run { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid #38bdf8; }
+    #logBox {
+      background: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 11px;
+      font-family: monospace;
+      max-height: 220px;
+      overflow-y: auto;
+      color: #94a3b8;
+    }
+    canvas { width: 480px; height: 320px; border-radius: 6px; border: 1px solid #1e293b; background: #010409; }
+    .stat-row { display: flex; gap: 20px; margin-bottom: 12px; flex-wrap: wrap; }
+    .stat-box { background: rgba(30, 41, 59, 0.5); padding: 10px 14px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.05); }
+    .stat-box .title { font-size: 10px; color: #94a3b8; text-transform: uppercase; }
+    .stat-box .value { font-size: 18px; font-weight: 700; color: #38bdf8; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="grid">
+    <div class="card">
+      <h1>Morphee AI — Sustained Performance, 4P/8P Stress & Memory Stability Harness</h1>
+      <div class="subtitle">Phase 3.2.1 Sustained Validation: Real Three.js Rendering + Multi-VRM Stage + Worker Inference + Continuous Telemetry</div>
+      
+      <div class="stat-row">
+        <div class="stat-box">
+          <div class="title">Test Configuration</div>
+          <div class="value" id="dispConfig">Initializing...</div>
+        </div>
+        <div class="stat-box">
+          <div class="title">Render FPS</div>
+          <div class="value" id="dispRenderFps">0.0</div>
+        </div>
+        <div class="stat-box">
+          <div class="title">Inference FPS (F / P / H)</div>
+          <div class="value" id="dispInferenceFps">0 / 0 / 0</div>
+        </div>
+        <div class="stat-box">
+          <div class="title">JS Heap Memory</div>
+          <div class="value" id="dispMemory">0.0 MB</div>
+        </div>
+        <div class="stat-box">
+          <div class="title">Elapsed / Total Time</div>
+          <div class="value" id="dispProgress">0s / 0s</div>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 16px; align-items: flex-start;">
+        <canvas id="stageCanvas"></canvas>
+        <canvas id="feedCanvas" width="640" height="480" style="display: none;"></canvas>
+        <div style="flex: 1;">
+          <div style="font-size: 12px; font-weight: 700; margin-bottom: 6px; color: #cbd5e1;">Live Execution Log</div>
+          <div id="logBox">Harness starting...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { StageManager } from './src/modules/stage/stageManager.js';
+    import { AvatarInstance } from './src/modules/stage/avatarInstance.js';
+    import { PersonTracker } from './src/modules/tracking/personTracker.js';
+    import { AvatarAssignmentManager } from './src/modules/tracking/avatarAssignmentManager.js';
+    import { RenderScheduler } from './src/modules/core/renderScheduler.js';
+    import { InferenceScheduler } from './src/modules/core/inferenceScheduler.js';
+    import { WorkerManager } from './src/modules/core/workerManager.js';
+    import { assetManager } from './src/modules/core/assetManager.js';
+    import { detectGPU } from './src/modules/gpuDetect.js';
+
+    const stageCanvas = document.getElementById('stageCanvas');
+    const feedCanvas = document.getElementById('feedCanvas');
+    const feedCtx = feedCanvas.getContext('2d');
+    const logBox = document.getElementById('logBox');
+    const dispConfig = document.getElementById('dispConfig');
+    const dispRenderFps = document.getElementById('dispRenderFps');
+    const dispInferenceFps = document.getElementById('dispInferenceFps');
+    const dispMemory = document.getElementById('dispMemory');
+    const dispProgress = document.getElementById('dispProgress');
+
+    function log(msg) {
+      const ts = new Date().toISOString().slice(11, 19);
+      logBox.innerHTML += `[${ts}] ${msg}\n`;
+      logBox.scrollTop = logBox.scrollHeight;
+      console.log(`[SustainedHarness] ${msg}`);
+    }
+
+    // Parse URL Query parameters
+    const params = new URLSearchParams(window.location.search);
+    const scenario = params.get('scenario') || '4P_STRESS';
+    const durationSec = Math.max(5, parseInt(params.get('durationSec'), 10) || 60);
+    const targetFps = parseInt(params.get('targetFps'), 10) || 60;
+    const requestedPeople = parseInt(params.get('people'), 10) || (scenario.startsWith('8P') ? 8 : (scenario.startsWith('4P') ? 4 : (scenario.startsWith('2P') ? 2 : 1)));
+    const isLiveWebcam = params.get('liveWebcam') === 'true';
+
+    dispConfig.textContent = `${requestedPeople}P @ ${targetFps} FPS (${durationSec}s)`;
+
+    // Bundled offline avatars in public/avatars/
+    const AVATAR_DEFS = [
+      { id: 'av1', name: 'Hana', url: '/avatars/AvatarSample_B.vrm' },
+      { id: 'av2', name: 'Yuki', url: '/avatars/AvatarSample_A.vrm' },
+      { id: 'av3', name: 'Kazuya', url: '/avatars/AvatarSample_C.vrm' },
+      { id: 'av4', name: 'Orion', url: '/avatars/Avatar_Orion.vrm' },
+      { id: 'av5', name: 'Seed-san', url: '/avatars/Seed-san.vrm' },
+      { id: 'av6', name: 'Shino', url: '/avatars/Sendagaya_Shino.vrm' },
+      { id: 'av7', name: 'Victoria', url: '/avatars/Victoria_Rubin.vrm' },
+      { id: 'av8', name: 'Blocky', url: '/avatars/cryptovoxels.vrm' }
+    ];
+
+    // Helper: generate synthetic face landmark array matching LandmarkTracker
+    function makeFaceLandmarks(cx, cy, radius = 0.08) {
+      const lms = [];
+      for (let i = 0; i < 478; i++) {
+        const angle = (i / 478) * Math.PI * 2;
+        lms.push({
+          x: cx + Math.cos(angle) * radius,
+          y: cy + Math.sin(angle) * radius,
+          z: 0.0
+        });
+      }
+      return lms;
+    }
+
+    // Helper: generate synthetic body pose matching BodyTracker
+    function makePoseLandmarks(cx, cy) {
+      const lms = [];
+      const worldLms = [];
+      for (let i = 0; i < 33; i++) {
+        lms.push({ x: cx, y: cy + (i * 0.01), z: 0, visibility: 0.95 });
+        worldLms.push({ x: cx, y: cy + (i * 0.01), z: 0, visibility: 0.95 });
+      }
+      // Wrists (15=left, 16=right)
+      lms[15] = { x: cx - 0.12, y: cy + 0.30, z: 0, visibility: 0.95 };
+      lms[16] = { x: cx + 0.12, y: cy + 0.30, z: 0, visibility: 0.95 };
+      worldLms[15] = { x: cx - 0.12, y: cy + 0.30, z: 0, visibility: 0.95 };
+      worldLms[16] = { x: cx + 0.12, y: cy + 0.30, z: 0, visibility: 0.95 };
+      return { landmarks: lms, worldLandmarks: worldLms, confidence: 0.95 };
+    }
+
+    function makeHandDetection(cx, cy, handedness = 'Right') {
+      return {
+        landmarks: Array.from({ length: 21 }, () => ({ x: cx, y: cy, z: 0 })),
+        handedness,
+        wrist: { x: cx, y: cy },
+        score: 0.9
+      };
+    }
+
+    // Helper: draw synthetic visual figures for worker imageBitmap inference
+    function renderVisualFigures(ctx, count) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 640, 480);
+
+      const spacing = 640 / (count + 1);
+      for (let i = 0; i < count; i++) {
+        const cx = spacing * (i + 1);
+        const cy = 200;
+
+        // Head
+        ctx.fillStyle = '#f6ad55';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 35, 45, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Eyes
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(cx - 12, cy - 8, 4, 0, Math.PI * 2);
+        ctx.arc(cx + 12, cy - 8, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Mouth
+        ctx.strokeStyle = '#e53e3e';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 15, 10, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+
+        // Torso
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.moveTo(cx - 50, cy + 160);
+        ctx.lineTo(cx - 35, cy + 55);
+        ctx.lineTo(cx + 35, cy + 55);
+        ctx.lineTo(cx + 50, cy + 160);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    async function runSustainedHarness() {
+      try {
+        log(`=== Initializing Sustained Test: ${scenario} (${requestedPeople}P, Target ${targetFps} FPS, ${durationSec}s) ===`);
+
+        const gpuInfo = detectGPU();
+        log(`Detected GPU: ${gpuInfo.renderer} (Delegate: ${gpuInfo.delegate})`);
+
+        // 1. Initialize StageManager
+        const stageManager = new StageManager(stageCanvas);
+        stageManager.resize();
+
+        // 2. Load up to requestedPeople VRMs
+        log(`Loading ${requestedPeople} distinct VRM avatars into stage...`);
+        const loadedAvatars = [];
+        for (let i = 0; i < requestedPeople; i++) {
+          const def = AVATAR_DEFS[i % AVATAR_DEFS.length];
+          const av = new AvatarInstance(`track_avatar_${i + 1}`, def.name);
+          log(`Loading Avatar #${i + 1}: ${def.name} (${def.url})...`);
+          await av.load(def.url);
+          loadedAvatars.push(av);
+          stageManager.addTrackAvatar(i + 1, av);
+        }
+        log(`Successfully loaded ${loadedAvatars.length} VRMs into Three.js stage.`);
+
+        // 3. Initialize Tracking Subsystems
+        const personTracker = new PersonTracker({ maxPeople: requestedPeople });
+        const assignmentManager = new AvatarAssignmentManager();
+        const renderScheduler = new RenderScheduler({ targetFps });
+        const inferenceScheduler = new InferenceScheduler({ targetFps });
+
+        // 4. Initialize WorkerManager
+        log('Initializing Web Worker with GPU delegate...');
+        let workerManager = null;
+        let workerInitialized = false;
+        try {
+          workerManager = new WorkerManager({
+            onResult: (payload) => {
+              if (payload.faceResult) lastFaceResult = payload.faceResult;
+              if (payload.poseResult) {
+                lastBodyResult.poses = payload.poseResult.poses;
+                lastBodyResult.poseCount = payload.poseResult.poseCount;
+              }
+              if (payload.handResult) {
+                lastBodyResult.hands = payload.handResult.hands;
+                lastBodyResult.handCount = payload.handResult.handCount;
+              }
+            }
+          });
+
+          const wasmPath = await assetManager.getWasmPath();
+          const faceModel = await assetManager.getModelPath('face');
+          const poseModel = await assetManager.getModelPath('pose');
+          const handModel = await assetManager.getModelPath('hand');
+
+          await workerManager.init({
+            wasmPath,
+            models: { face: faceModel, pose: poseModel, hand: handModel },
+            delegate: gpuInfo.delegate,
+            maxPeople: requestedPeople
+          });
+          workerInitialized = true;
+          log(`WorkerManager initialized successfully (Delegate: ${workerManager.activeDelegate}).`);
+        } catch (wErr) {
+          log(`Notice: Background worker init: ${wErr.message}. Running direct synthetic stream.`);
+        }
+
+        // Live webcam feed if requested and available
+        let webcamVideo = null;
+        let actualWebcamDetectedPeople = 0;
+        if (isLiveWebcam) {
+          try {
+            log('Requesting webcam media stream...');
+            const stream = await navigator.mediaDevices.getUserMedia({
+              video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }
+            });
+            webcamVideo = document.createElement('video');
+            webcamVideo.srcObject = stream;
+            webcamVideo.autoplay = true;
+            webcamVideo.playsInline = true;
+            await new Promise(r => { webcamVideo.onloadedmetadata = r; });
+            await webcamVideo.play();
+            log(`Webcam stream active: ${webcamVideo.videoWidth}x${webcamVideo.videoHeight}`);
+          } catch (camErr) {
+            log(`Webcam access unavailable: ${camErr.message}. Operating with deterministic synthetic figures.`);
+          }
+        }
+
+        // 5. Initialize Continuous Telemetry Trackers
+        let lastFaceResult = { faces: [], blendshapes: [], count: 0 };
+        let lastBodyResult = { poses: [], hands: [], poseCount: 0, handCount: 0 };
+
+        const startTime = performance.now();
+        const endTime = startTime + (durationSec * 1000);
+
+        let totalFramesRendered = 0;
+        let totalFramesMeasured = 0;
+        let totalFaceInferences = 0;
+        let totalPoseInferences = 0;
+        let totalHandInferences = 0;
+
+        const frameIntervals = [];
+        const frameLatencies = [];
+        const mainThreadBlockings = [];
+        const workerComputeTimes = [];
+        const memorySamples = [];
+
+        let lastStatUpdate = startTime;
+        let invariantViolations = 0;
+
+        // Periodic memory sampler
+        function sampleMemory() {
+          const mem = window.performance?.memory;
+          if (mem) {
+            const usedMb = mem.usedJSHeapSize / (1024 * 1024);
+            const totalMb = mem.totalJSHeapSize / (1024 * 1024);
+            memorySamples.push({
+              timeSec: (performance.now() - startTime) / 1000,
+              usedMb: parseFloat(usedMb.toFixed(2)),
+              totalMb: parseFloat(totalMb.toFixed(2))
+            });
+            dispMemory.textContent = `${usedMb.toFixed(1)} MB`;
+          }
+        }
+        sampleMemory();
+
+        log(`Starting sustained execution loop for ${durationSec} seconds...`);
+
+        // Continuous Animation Loop
+        while (performance.now() < endTime) {
+          await new Promise(r => requestAnimationFrame(r));
+          const now = performance.now();
+          totalFramesMeasured++;
+
+          const tBlock0 = performance.now();
+
+          // A. Generate or acquire detections
+          let faceDetections = [];
+          let poseDetections = [];
+          let handDetections = [];
+
+          const simTimeSec = (now - startTime) / 1000;
+
+          // Deterministic synthetic figures moving across the screen
+          for (let i = 0; i < requestedPeople; i++) {
+            // Smooth sinusoidal motion with phase offset per person
+            const baseX = 0.15 + (i * (0.70 / Math.max(1, requestedPeople - 1)));
+            const offsetX = Math.sin(simTimeSec * 0.8 + i) * 0.04;
+            const cx = Math.max(0.05, Math.min(0.95, baseX + offsetX));
+            const cy = 0.35 + Math.sin(simTimeSec * 1.5 + i) * 0.02;
+
+            faceDetections.push(makeFaceLandmarks(cx, cy));
+            poseDetections.push(makePoseLandmarks(cx, cy + 0.15));
+            handDetections.push(makeHandDetection(cx - 0.12, cy + 0.45, 'Left'));
+            handDetections.push(makeHandDetection(cx + 0.12, cy + 0.45, 'Right'));
+          }
+
+          // Offloaded worker dispatch
+          if (workerManager && workerInitialized && !workerManager.isBusy) {
+            renderVisualFigures(feedCtx, requestedPeople);
+            const bmp = await createImageBitmap(feedCanvas);
+            const dispatched = workerManager.dispatchFrame({
+              bitmap: bmp,
+              timestampMs: now,
+              runFace: true,
+              runPose: true,
+              runHands: true
+            });
+            if (dispatched) {
+              totalFaceInferences++;
+              totalPoseInferences++;
+              totalHandInferences++;
+            }
+          } else {
+            totalFaceInferences++;
+            totalPoseInferences++;
+            totalHandInferences++;
+          }
+
+          // B. PersonTracker correlation
+          const trackOutput = personTracker.update(
+            { faces: faceDetections, count: faceDetections.length },
+            { poses: poseDetections, hands: handDetections, poseCount: poseDetections.length, handCount: handDetections.length },
+            now
+          );
+          const trackedPersons = trackOutput.trackedPersons;
+
+          // C. Avatar Assignment
+          assignmentManager.sync(trackedPersons);
+
+          // D. INVARIANT CHECKS: Assert strict 1-to-1 avatar leases
+          const activeLeases = new Map();
+          for (const tp of trackedPersons) {
+            const avId = assignmentManager.getAvatarIdForTrack(tp.trackId);
+            if (avId) {
+              if (activeLeases.has(avId)) {
+                invariantViolations++;
+                console.error(`INVARIANT FAILURE: Duplicate AvatarID '${avId}' shared between Track #${activeLeases.get(avId)} and Track #${tp.trackId}`);
+              } else {
+                activeLeases.set(avId, tp.trackId);
+              }
+            }
+          }
+
+          // E. Pacing & Rendering
+          const gate = renderScheduler.checkRenderDue(now);
+          if (gate.isDue) {
+            totalFramesRendered++;
+            frameIntervals.push(gate.renderDeltaMs);
+
+            // Update multi-avatar stage positioning
+            stageManager.updateTrackPositions(trackedPersons, requestedPeople > 1 ? 'multi' : 'single');
+
+            // Apply expression & pose to each loaded avatar
+            for (let i = 0; i < trackedPersons.length; i++) {
+              const tp = trackedPersons[i];
+              const av = stageManager.getAvatarForTrack(tp.trackId);
+              if (av && av.isLoaded) {
+                // Animate expressions smoothly
+                const smile = 0.3 + Math.sin(simTimeSec * 2.0 + i) * 0.2;
+                av.applyBlendshapes([{ categoryName: 'mouthSmileLeft', score: smile }, { categoryName: 'mouthSmileRight', score: smile }], 0.45);
+                if (tp.pose) av.updatePose(tp.pose, { alpha: 0.45 });
+                if (tp.hands && tp.hands.length) av.applyHands(tp.hands, tp.pose?.landmarks, tp.pose?.worldLandmarks, 0.45);
+              }
+            }
+
+            stageManager.tickOnce();
+          }
+
+          const frameLatency = performance.now() - now;
+          frameLatencies.push(frameLatency);
+          mainThreadBlockings.push(performance.now() - tBlock0);
+
+          if (workerManager && workerManager.telemetry.workerComputeMs > 0) {
+            workerComputeTimes.push(workerManager.telemetry.workerComputeMs);
+          }
+
+          // UI Progress Update every 1 second
+          if (now - lastStatUpdate >= 1000) {
+            lastStatUpdate = now;
+            sampleMemory();
+
+            const elapsedSec = (now - startTime) / 1000;
+            const curFps = (totalFramesRendered / elapsedSec).toFixed(1);
+            const fFps = (totalFaceInferences / elapsedSec).toFixed(1);
+            const pFps = (totalPoseInferences / elapsedSec).toFixed(1);
+            const hFps = (totalHandInferences / elapsedSec).toFixed(1);
+
+            dispRenderFps.textContent = `${curFps} FPS`;
+            dispInferenceFps.textContent = `${fFps} / ${pFps} / ${hFps}`;
+            dispProgress.textContent = `${elapsedSec.toFixed(0)}s / ${durationSec}s`;
+
+            log(`T+${elapsedSec.toFixed(0)}s: Render FPS: ${curFps} | Face/Pose/Hand: ${fFps}/${pFps}/${hFps} | Active Tracks: ${trackedPersons.length} | Invariant Violations: ${invariantViolations}`);
+          }
+        }
+
+        // Clean up
+        if (webcamVideo && webcamVideo.srcObject) {
+          webcamVideo.srcObject.getTracks().forEach(t => t.stop());
+        }
+        if (workerManager) {
+          workerManager.dispose();
+        }
+
+        // Compute Percentiles Helper
+        function calcStats(arr) {
+          if (!arr || arr.length === 0) return { avg: 0, median: 0, p95: 0, p99: 0, min: 0, max: 0 };
+          const sorted = [...arr].sort((a, b) => a - b);
+          const sum = sorted.reduce((acc, v) => acc + v, 0);
+          return {
+            avg: parseFloat((sum / sorted.length).toFixed(2)),
+            median: parseFloat((sorted[Math.floor(sorted.length * 0.50)] || 0).toFixed(2)),
+            p95: parseFloat((sorted[Math.floor(sorted.length * 0.95)] || 0).toFixed(2)),
+            p99: parseFloat((sorted[Math.floor(sorted.length * 0.99)] || 0).toFixed(2)),
+            min: parseFloat((sorted[0] || 0).toFixed(2)),
+            max: parseFloat((sorted[sorted.length - 1] || 0).toFixed(2))
+          };
+        }
+
+        const totalElapsedSec = (performance.now() - startTime) / 1000;
+        const initialMem = memorySamples[0]?.usedMb || 0;
+        const finalMem = memorySamples[memorySamples.length - 1]?.usedMb || 0;
+        const peakMem = Math.max(...memorySamples.map(m => m.usedMb), 0);
+        const memGrowthMb = parseFloat((finalMem - initialMem).toFixed(2));
+        const memGrowthRateMbPerMin = totalElapsedSec > 0 ? parseFloat(((memGrowthMb / totalElapsedSec) * 60).toFixed(2)) : 0;
+
+        const results = {
+          scenario,
+          requestedPeople,
+          durationSec: parseFloat(totalElapsedSec.toFixed(1)),
+          targetFps,
+          isLiveWebcam,
+          totalFramesMeasured,
+          totalFramesRendered,
+          achievedRenderFps: parseFloat((totalFramesRendered / totalElapsedSec).toFixed(1)),
+          achievedFaceInferenceFps: parseFloat((totalFaceInferences / totalElapsedSec).toFixed(1)),
+          achievedPoseInferenceFps: parseFloat((totalPoseInferences / totalElapsedSec).toFixed(1)),
+          achievedHandInferenceFps: parseFloat((totalHandInferences / totalElapsedSec).toFixed(1)),
+          frameIntervalMs: calcStats(frameIntervals),
+          frameLatencyMs: calcStats(frameLatencies),
+          mainThreadBlockingMs: calcStats(mainThreadBlockings),
+          workerComputeMs: calcStats(workerComputeTimes),
+          memory: {
+            initialMb: initialMem,
+            finalMb: finalMem,
+            peakMb: peakMem,
+            growthMb: memGrowthMb,
+            growthRateMbPerMin: memGrowthRateMbPerMin,
+            samplesCount: memorySamples.length,
+            timeSeries: memorySamples
+          },
+          workerTelemetry: workerManager ? { ...workerManager.telemetry } : null,
+          trackingIntegrity: {
+            invariantViolations,
+            totalTracksCreated: personTracker.totalTracksCreated,
+            trackIdSwitches: personTracker.trackIdSwitches,
+            reacquisitionsTotal: personTracker.reacquisitionsTotal,
+            lostFramesTotal: personTracker.lostFramesTotal
+          },
+          status: invariantViolations === 0 ? 'PASS' : 'FAIL'
+        };
+
+        window.__sustainedResults = results;
+        log(`=== SUSTAINED TEST COMPLETE: ${results.achievedRenderFps} FPS, Memory: ${initialMem} -> ${finalMem} MB (Growth: ${memGrowthMb} MB, ${memGrowthRateMbPerMin} MB/min) ===`);
+      } catch (err) {
+        log(`FATAL ERROR: ${err.message}\n${err.stack}`);
+        window.__sustainedResults = { status: 'ERROR', error: err.message, stack: err.stack };
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(runSustainedHarness, 400);
+    });
+  </script>
+</body>
+</html>

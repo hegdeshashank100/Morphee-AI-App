@@ -125,38 +125,41 @@
       ctx.fillStyle = '#1a202c';
       ctx.fillRect(0, 0, 640, 480);
 
+      const spacing = 640 / (count + 1);
+      const scale = count > 4 ? 0.65 : (count > 2 ? 0.8 : 1.0);
+
       // Render simplified human figures with face oval, shoulders, arms
       for (let i = 0; i < count; i++) {
-        const cx = count === 1 ? 320 : (i === 0 ? 200 : 440);
+        const cx = count === 1 ? 320 : (count === 2 ? (i === 0 ? 200 : 440) : Math.round(spacing * (i + 1)));
         const cy = 200;
 
         // Head / Face
         ctx.fillStyle = '#f6ad55';
         ctx.beginPath();
-        ctx.ellipse(cx, cy, 45, 60, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, 45 * scale, 60 * scale, 0, 0, Math.PI * 2);
         ctx.fill();
 
         // Eyes
         ctx.fillStyle = '#2d3748';
         ctx.beginPath();
-        ctx.arc(cx - 15, cy - 10, 5, 0, Math.PI * 2);
-        ctx.arc(cx + 15, cy - 10, 5, 0, Math.PI * 2);
+        ctx.arc(cx - 15 * scale, cy - 10 * scale, 5 * scale, 0, Math.PI * 2);
+        ctx.arc(cx + 15 * scale, cy - 10 * scale, 5 * scale, 0, Math.PI * 2);
         ctx.fill();
 
         // Mouth
         ctx.strokeStyle = '#c53030';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 3 * scale;
         ctx.beginPath();
-        ctx.arc(cx, cy + 20, 15, 0.2, Math.PI - 0.2);
+        ctx.arc(cx, cy + 20 * scale, 15 * scale, 0.2, Math.PI - 0.2);
         ctx.stroke();
 
         // Torso / Shoulders
         ctx.fillStyle = '#4a5568';
         ctx.beginPath();
-        ctx.moveTo(cx - 80, cy + 180);
-        ctx.lineTo(cx - 50, cy + 70);
-        ctx.lineTo(cx + 50, cy + 70);
-        ctx.lineTo(cx + 80, cy + 180);
+        ctx.moveTo(cx - 80 * scale, cy + 180 * scale);
+        ctx.lineTo(cx - 50 * scale, cy + 70 * scale);
+        ctx.lineTo(cx + 50 * scale, cy + 70 * scale);
+        ctx.lineTo(cx + 80 * scale, cy + 180 * scale);
         ctx.closePath();
         ctx.fill();
 
@@ -164,8 +167,8 @@
         if (!handsAbsent) {
           ctx.fillStyle = '#f6ad55';
           ctx.beginPath();
-          ctx.arc(cx - 70, cy + 120, 16, 0, Math.PI * 2);
-          ctx.arc(cx + 70, cy + 120, 16, 0, Math.PI * 2);
+          ctx.arc(cx - 70 * scale, cy + 120 * scale, 16 * scale, 0, Math.PI * 2);
+          ctx.arc(cx + 70 * scale, cy + 120 * scale, 16 * scale, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -193,16 +196,27 @@
       const stageManager = new StageManager(stageCanvas);
       stageManager.resize();
 
-      // 3. Load Real VRM Avatars (AvatarSample_B and AvatarSample_A)
-      log('Loading real VRM avatar (AvatarSample_B.vrm)...');
-      const avatar1 = new AvatarInstance('av1', 'Hana');
-      await avatar1.load('/avatars/AvatarSample_B.vrm');
-      log(`AvatarSample_B loaded: ${avatar1.vrm.scene.children.length} root meshes/groups.`);
-
-      log('Loading secondary real VRM avatar (AvatarSample_A.vrm)...');
-      const avatar2 = new AvatarInstance('av2', 'Yuki');
-      await avatar2.load('/avatars/AvatarSample_A.vrm');
-      log(`AvatarSample_A loaded: ${avatar2.vrm.scene.children.length} root meshes/groups.`);
+      // 3. Load Real VRM Avatars (All 8 Bundled Models)
+      const avatars = [];
+      const avatarDefs = [
+        { id: 'av1', name: 'Hana', url: '/avatars/AvatarSample_B.vrm' },
+        { id: 'av2', name: 'Yuki', url: '/avatars/AvatarSample_A.vrm' },
+        { id: 'av3', name: 'Kazuya', url: '/avatars/AvatarSample_C.vrm' },
+        { id: 'av4', name: 'Orion', url: '/avatars/Avatar_Orion.vrm' },
+        { id: 'av5', name: 'Seed-san', url: '/avatars/Seed-san.vrm' },
+        { id: 'av6', name: 'Shino', url: '/avatars/Sendagaya_Shino.vrm' },
+        { id: 'av7', name: 'Victoria', url: '/avatars/Victoria_Rubin.vrm' },
+        { id: 'av8', name: 'Blocky', url: '/avatars/cryptovoxels.vrm' }
+      ];
+      for (let i = 0; i < 8; i++) {
+        const def = avatarDefs[i];
+        log(`Loading VRM avatar #${i + 1}: ${def.name}...`);
+        const av = new AvatarInstance(def.id, def.name);
+        await av.load(def.url);
+        avatars.push(av);
+      }
+      const avatar1 = avatars[0];
+      const avatar2 = avatars[1];
 
       const scenarios = [
         // Phase 1 Baseline Reference Scenarios (60 FPS Uncapped target)
@@ -238,15 +252,23 @@
         { id: '2P_WORKER_60FPS', name: '2P Offloaded @ 60 FPS', type: 'PHASE 3.2 WORKER', people: 2, face: true, pose: true, hands: true, targetFps: 60, scheduled: true, offloaded: true, frames: 35 },
         { id: '1P_WORKER_GATED', name: '1P Offloaded Gated @ 60 FPS', type: 'PHASE 3.2 GATED', people: 1, face: true, pose: true, hands: true, handsAbsent: true, targetFps: 60, scheduled: true, offloaded: true, frames: 35 },
 
-        // Untested Scenarios (Physical Humans Requirement)
-        { id: '4P_STRESS', name: '4P Multi-Person @ 60 FPS', type: 'UNTESTED', people: 4, face: true, pose: true, hands: true, targetFps: 60, frames: 0 },
-        { id: '8P_MAX', name: '8P Multi-Person @ 60 FPS', type: 'UNTESTED', people: 8, face: true, pose: true, hands: true, targetFps: 60, frames: 0 }
+        // Phase 3.2.1 Multi-Person Stress Testing (Deterministic Synthetic Landmarks)
+        { id: '4P_SYNTH_30FPS', name: '4P Synthetic Stress @ 30 FPS', type: '4P SYNTH STRESS', people: 4, face: true, pose: true, hands: true, targetFps: 30, scheduled: true, offloaded: true, frames: 35 },
+        { id: '4P_SYNTH_45FPS', name: '4P Synthetic Stress @ 45 FPS', type: '4P SYNTH STRESS', people: 4, face: true, pose: true, hands: true, targetFps: 45, scheduled: true, offloaded: true, frames: 35 },
+        { id: '4P_SYNTH_60FPS', name: '4P Synthetic Stress @ 60 FPS', type: '4P SYNTH STRESS', people: 4, face: true, pose: true, hands: true, targetFps: 60, scheduled: true, offloaded: true, frames: 35 },
+        { id: '8P_SYNTH_30FPS', name: '8P Synthetic Stress @ 30 FPS', type: '8P SYNTH STRESS', people: 8, face: true, pose: true, hands: true, targetFps: 30, scheduled: true, offloaded: true, frames: 35 },
+        { id: '8P_SYNTH_45FPS', name: '8P Synthetic Stress @ 45 FPS', type: '8P SYNTH STRESS', people: 8, face: true, pose: true, hands: true, targetFps: 45, scheduled: true, offloaded: true, frames: 35 },
+        { id: '8P_SYNTH_60FPS', name: '8P Synthetic Stress @ 60 FPS', type: '8P SYNTH STRESS', people: 8, face: true, pose: true, hands: true, targetFps: 60, scheduled: true, offloaded: true, frames: 35 },
+
+        // Explicit Physical Humans Distinction Note
+        { id: '4P_PHYSICAL_CAMERA', name: '4P Live Camera (Physical Humans)', type: 'UNTESTED LIVE', people: 4, targetFps: 60, frames: 0 },
+        { id: '8P_PHYSICAL_CAMERA', name: '8P Live Camera (Physical Humans)', type: 'UNTESTED LIVE', people: 8, targetFps: 60, frames: 0 }
       ];
 
       const results = {};
 
       for (const sc of scenarios) {
-        if (sc.type === 'UNTESTED') {
+        if (sc.type === 'UNTESTED LIVE') {
           log(`Skipping ${sc.name} — Labeled UNTESTED as required (No 4-8 physical humans in live feed).`);
           results[sc.id] = {
             status: 'UNTESTED',
@@ -276,9 +298,8 @@
         // Stage setup
         stageManager.trackAvatars.clear();
         stageManager.avatars.clear();
-        stageManager.addTrackAvatar(1, avatar1);
-        if (sc.people >= 2) {
-          stageManager.addTrackAvatar(2, avatar2);
+        for (let i = 0; i < sc.people; i++) {
+          stageManager.addTrackAvatar(i + 1, avatars[i % avatars.length]);
         }
 
         renderRealisticFeedFrame(feedCtx, sc.people, sc.handsAbsent);
@@ -461,9 +482,8 @@
                 }
               }
             } else {
-              avatar1.applyBlendshapes([{ categoryName: 'mouthSmileLeft', score: 0.3 }], 0.45);
-              if (sc.people >= 2) {
-                avatar2.applyBlendshapes([{ categoryName: 'mouthSmileRight', score: 0.3 }], 0.45);
+              for (let i = 0; i < sc.people; i++) {
+                avatars[i]?.applyBlendshapes([{ categoryName: 'mouthSmileLeft', score: 0.3 }], 0.45);
               }
             }
             avatarUpdateMs = performance.now() - tAvatar0;

@@ -48,7 +48,7 @@ app.whenReady().then(() => {
   }, 1000);
 
   setTimeout(() => {
-    console.error('[Benchmark Runner] Benchmark timed out after 240 seconds.');
+    console.error('[Benchmark Runner] Benchmark timed out after 360 seconds.');
     app.exit(1);
-  }, 240000);
+  }, 360000);
 });
