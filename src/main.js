@@ -311,6 +311,15 @@ settingsManager.on('defaultAvatarId', (val) => {
   avatarAssignmentManager.setDefaultAvatarId(val);
 });
 
+settingsManager.on('cameraDeviceId', async (val) => {
+  console.log(`[Morphee AI] Camera device setting changed to: ${val || 'Default'}`);
+  if (running) {
+    stopCamera();
+    workerManager.incrementGeneration();
+    await startCamera();
+  }
+});
+
 settingsManager.on('avatarSelectionMode', (val) => {
   avatarAssignmentManager.setSelectionMode(val);
   console.log(`[Morphee AI] Avatar selection mode set to: ${val}`);
@@ -648,8 +657,63 @@ settingsManager.on('maxPeople', async (val) => {
   }
 });
 
+// ────────────────────────────────────────────────
+// CAMERA ENUMERATION & DEVICE MANAGEMENT
+// ────────────────────────────────────────────────
+async function populateCameraDevices() {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+    return;
+  }
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const videoDevices = devices.filter(d => d.kind === 'videoinput');
+    const cameraSelectElements = [
+      document.getElementById('cameraSelectSidebar'),
+      document.getElementById('cameraSelectSettings')
+    ].filter(Boolean);
+
+    const savedDeviceId = settingsManager.get('cameraDeviceId') || '';
+
+    cameraSelectElements.forEach(select => {
+      const curVal = select.value || savedDeviceId;
+      select.innerHTML = '';
+
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = videoDevices.length > 0 ? 'Default Camera' : 'No Cameras Found';
+      select.appendChild(defaultOpt);
+
+      videoDevices.forEach((dev, idx) => {
+        const opt = document.createElement('option');
+        opt.value = dev.deviceId;
+        opt.textContent = dev.label || `Camera ${idx + 1} (${dev.deviceId.slice(0, 8)}…)`;
+        select.appendChild(opt);
+      });
+
+      if (videoDevices.some(d => d.deviceId === curVal)) {
+        select.value = curVal;
+      } else {
+        select.value = '';
+      }
+    });
+  } catch (err) {
+    console.warn('[Morphee AI] Error enumerating camera devices:', err);
+  }
+}
+
+if (typeof navigator !== 'undefined' && navigator.mediaDevices) {
+  navigator.mediaDevices.addEventListener('devicechange', async () => {
+    console.log('[Morphee AI] Media devices changed (plug/unplug event)');
+    await populateCameraDevices();
+  });
+}
+
+// Initial camera device discovery
+populateCameraDevices();
+
 async function startCamera() {
   startBtn.disabled = true;
+  setStatus('Starting camera…');
   try {
     const maxPeople = settingsManager.get('maxPeople');
 
@@ -688,7 +752,36 @@ async function startCamera() {
     if (personTracker) {
       personTracker.setMaxPeople(maxPeople);
     }
-    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+
+    const preferredDeviceId = settingsManager.get('cameraDeviceId');
+    let videoConstraints = { width: 640, height: 480 };
+    if (preferredDeviceId) {
+      videoConstraints.deviceId = { exact: preferredDeviceId };
+    }
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints });
+    } catch (camErr) {
+      if (preferredDeviceId && (camErr.name === 'OverconstrainedError' || camErr.name === 'NotFoundError' || camErr.name === 'DevicesNotFoundError')) {
+        console.warn(`[Morphee AI] Preferred camera ${preferredDeviceId} not available, falling back to default camera:`, camErr);
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      } else {
+        throw camErr;
+      }
+    }
+
+    // Attach disconnect listener on active video track
+    const videoTrack = stream.getVideoTracks()[0];
+    if (videoTrack) {
+      videoTrack.onended = () => {
+        console.warn('[Morphee AI] Video track ended — camera disconnected.');
+        if (running) {
+          stopCamera();
+          setStatus('Camera disconnected. Please reconnect your webcam.', true);
+        }
+      };
+    }
+
     video.srcObject = stream;
     await new Promise((res) => { video.onloadedmetadata = res; });
     video.play();
@@ -697,19 +790,37 @@ async function startCamera() {
     running = true;
     stopBtn.disabled = false;
     setStatus(`Running — ${workerManager.status === 'READY' ? 'Worker offloaded' : 'Main-thread'} inference driving 3D mesh.`);
+    // Re-populate devices once permission granted so labels appear
+    populateCameraDevices();
     // Stop standalone render loop — main loop will call tickOnce() directly (ROOT CAUSE #1 FIX)
     faceRenderer.stageManager.stopRenderLoop();
     requestAnimationFrame(loop);
   } catch (err) {
-    console.error(err);
-    setStatus('Error: ' + err.message, true);
+    console.error('[Morphee AI] startCamera failed:', err);
+    let userMsg = 'Error: ' + err.message;
+    if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      userMsg = 'Camera permission denied. Please allow camera access in Windows Settings or Electron.';
+    } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+      userMsg = 'No camera found. Please connect a webcam.';
+    } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+      userMsg = 'Camera is in use by another application or unavailable.';
+    } else if (err.name === 'OverconstrainedError') {
+      userMsg = 'Selected camera does not support required video format. Falling back.';
+    }
+    setStatus(userMsg, true);
     startBtn.disabled = false;
   }
 }
 
 function stopCamera() {
   running = false;
-  if (stream) stream.getTracks().forEach((t) => t.stop());
+  if (stream) {
+    stream.getTracks().forEach((t) => {
+      t.onended = null;
+      try { t.stop(); } catch (_) {}
+    });
+    stream = null;
+  }
   startBtn.disabled = false;
   stopBtn.disabled = true;
   ctx.clearRect(0, 0, overlay.width, overlay.height);
@@ -1345,6 +1456,28 @@ if (typeof window !== 'undefined') {
     console.log(`[Morphee AI] Offline asset status: ${status.isFullyOffline ? 'FULL OFFLINE READY' : 'HYBRID/ONLINE'}`, status);
   }).catch((err) => {
     console.warn('[Morphee AI] Asset status check warning:', err);
+  });
+
+  // Clean shutdown without leaked camera tracks or orphaned workers
+  window.addEventListener('beforeunload', () => {
+    stopCamera();
+    if (workerManager && workerManager.worker) {
+      try {
+        workerManager.worker.terminate();
+      } catch (_) {}
+    }
+  });
+
+  // Window minimize/restore handling: preserve viewport and rendering
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      console.log('[Morphee AI] Window minimized / hidden — background operation active.');
+    } else {
+      console.log('[Morphee AI] Window restored — refreshing renderer layout.');
+      if (faceRenderer) {
+        faceRenderer.resize();
+      }
+    }
   });
 }
 

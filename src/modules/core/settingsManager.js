@@ -41,7 +41,8 @@ export const DEFAULT_SETTINGS = {
   faceLandmarkDensity: 'refined',
   smoothing: 55,
   defaultAvatarId: 'avatar_b',
-  avatarSelectionMode: 'manual'
+  avatarSelectionMode: 'manual',
+  cameraDeviceId: ''
 };
 
 const STORAGE_KEY = 'morphee_ai_settings_v1';
@@ -120,6 +121,9 @@ export class SettingsManager {
       case 'avatarSelectionMode': {
         const str = String(value || '').toLowerCase();
         return ['manual', 'auto_category'].includes(str) ? str : DEFAULT_SETTINGS.avatarSelectionMode;
+      }
+      case 'cameraDeviceId': {
+        return (typeof value === 'string') ? value.trim() : DEFAULT_SETTINGS.cameraDeviceId;
       }
       default:
         return value;

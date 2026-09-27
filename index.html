@@ -83,6 +83,12 @@
         <input type="checkbox" id="poseToggle" checked>
       </div>
       <div class="sidebar-toggle-row">
+        <label for="cameraSelectSidebar">Camera</label>
+        <select id="cameraSelectSidebar" class="sidebar-select" data-setting="cameraDeviceId">
+          <option value="">Default Camera</option>
+        </select>
+      </div>
+      <div class="sidebar-toggle-row">
         <label for="avatarSelectModeSelect">Avatar Sel.</label>
         <select id="avatarSelectModeSelect" class="sidebar-select" data-setting="avatarSelectionMode">
           <option value="manual" selected>Manual</option>
@@ -363,6 +369,12 @@
           <select id="settingAvatarSelection" data-setting="avatarSelectionMode">
             <option value="manual" selected>Manual (Registry Order)</option>
             <option value="auto_category">Auto Category (Presentation Heuristic)</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <label>Camera device</label>
+          <select id="cameraSelectSettings" data-setting="cameraDeviceId">
+            <option value="">Default Camera</option>
           </select>
         </div>
       </div>
