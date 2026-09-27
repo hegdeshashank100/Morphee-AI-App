@@ -155,21 +155,30 @@ export class FrameProfiler {
 
     const sortBuf = this._scratchSortBuffer;
     let sum = 0;
+    let validCount = 0;
+    const filterZeros = (key === 'frameIntervalMs');
+
     for (let i = 0; i < n; i++) {
       const v = buf[i];
-      sortBuf[i] = v;
+      if (filterZeros && v <= 0) continue;
+      sortBuf[validCount] = v;
       sum += v;
+      validCount++;
+    }
+
+    if (validCount === 0) {
+      return { avg: 0, median: 0, p95: 0, p99: 0, worst: 0, samples: 0 };
     }
 
     // Sort valid subset
-    const sub = sortBuf.subarray(0, n);
+    const sub = sortBuf.subarray(0, validCount);
     sub.sort();
 
-    const avg = sum / n;
-    const median = sub[Math.floor(n * 0.5)];
-    const p95 = sub[Math.min(n - 1, Math.floor(n * 0.95))];
-    const p99 = sub[Math.min(n - 1, Math.floor(n * 0.99))];
-    const worst = sub[n - 1];
+    const avg = sum / validCount;
+    const median = sub[Math.floor(validCount * 0.5)];
+    const p95 = sub[Math.min(validCount - 1, Math.floor(validCount * 0.95))];
+    const p99 = sub[Math.min(validCount - 1, Math.floor(validCount * 0.99))];
+    const worst = sub[validCount - 1];
 
     return {
       avg: Number(avg.toFixed(2)),
@@ -177,7 +186,7 @@ export class FrameProfiler {
       p95: Number(p95.toFixed(2)),
       p99: Number(p99.toFixed(2)),
       worst: Number(worst.toFixed(2)),
-      samples: n
+      samples: validCount
     };
   }
 
@@ -222,6 +231,26 @@ export class FrameProfiler {
       },
       stats: breakdown
     };
+  }
+
+  /**
+   * Resets profiler counters, buffers, and window state.
+   */
+  reset() {
+    this._idx = 0;
+    this._count = 0;
+    this.totalFramesMeasured = 0;
+    this.countOver16ms = 0;
+    this.countOver33ms = 0;
+    this.countOver50ms = 0;
+    this.countOver100ms = 0;
+    this.schedulerSkippedFrames = 0;
+    this.schedulerRenderedFrames = 0;
+    for (const key of METRIC_KEYS) {
+      if (this._buffers[key]) {
+        this._buffers[key].fill(0);
+      }
+    }
   }
 }
 

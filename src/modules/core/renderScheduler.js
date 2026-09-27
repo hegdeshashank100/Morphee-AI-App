@@ -82,6 +82,7 @@ export class RenderScheduler {
     this._targetInterval = 1000 / val;
     // Reset reference time to prevent burst when switching targets
     this._lastRenderTime = 0;
+    this.resetCounters();
     return true;
   }
 
@@ -191,6 +192,15 @@ export class RenderScheduler {
   }
 
   /**
+   * Resets frame accounting counters.
+   */
+  resetCounters() {
+    this._skippedFrames = 0;
+    this._renderedFrames = 0;
+    this._totalRafCallbacks = 0;
+  }
+
+  /**
    * Resets scheduler state.
    */
   reset() {
@@ -200,9 +210,7 @@ export class RenderScheduler {
     this._renderIdx = 0;
     this._rafCount = 0;
     this._renderCount = 0;
-    this._skippedFrames = 0;
-    this._renderedFrames = 0;
-    this._totalRafCallbacks = 0;
+    this.resetCounters();
     this._rafDeltaHistory.fill(0);
     this._renderDeltaHistory.fill(0);
   }

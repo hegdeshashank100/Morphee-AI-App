@@ -207,6 +207,7 @@
         { id: '2P_FULL', name: '2P Multi-Person (Baseline)', type: 'REAL HARDWARE', people: 2, face: true, pose: true, hands: true, targetFps: 60, frames: 35 },
 
         // Phase 2 Configured Pacing Scenarios
+        { id: '1P_FACE_30FPS', name: '1P Face Only @ 30 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: false, hands: false, targetFps: 30, frames: 35 },
         { id: '1P_30FPS', name: '1P Full Pipeline @ 30 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: true, targetFps: 30, frames: 35 },
         { id: '1P_45FPS', name: '1P Full Pipeline @ 45 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: true, targetFps: 45, frames: 35 },
         { id: '1P_60FPS', name: '1P Full Pipeline @ 60 FPS', type: 'REAL HARDWARE', people: 1, face: true, pose: true, hands: true, targetFps: 60, frames: 35 },
@@ -258,6 +259,19 @@
         }
 
         renderRealisticFeedFrame(feedCtx, sc.people);
+
+        // Warm-up frames to eliminate initial WASM JIT & shader compilation spikes
+        const WARMUP_COUNT = 5;
+        for (let wf = 0; wf < WARMUP_COUNT; wf++) {
+          await new Promise(r => requestAnimationFrame(r));
+          const wnow = performance.now();
+          if (sc.face) tracker.detect(feedCanvas, wnow);
+          if (sc.pose || sc.hands) {
+            bodyTracker.detect(feedCanvas, wnow, { runPose: sc.pose, runHands: sc.hands });
+          }
+          stageManager.tickOnce();
+        }
+        scheduler.reset();
 
         // Run real hardware frames paced by RAF
         for (let frame = 0; frame < sc.frames; frame++) {
@@ -344,7 +358,7 @@
             schedulerSkippedFrames: scheduler.skippedFrames,
             schedulerRenderedFrames: scheduler.renderedFrames,
             pacingErrorMs: gate.pacingErrorMs,
-            frameIntervalMs: gate.isDue ? gate.renderDeltaMs : 16.67,
+            frameIntervalMs: gate.isDue ? gate.renderDeltaMs : 0,
             faceMs: faceInferMs,
             poseMs: poseInferMs,
             handsMs: handInferMs,
@@ -359,7 +373,14 @@
         }
 
         const summary = profiler.getSummary();
-        results[sc.id] = summary;
+        results[sc.id] = {
+          id: sc.id,
+          name: sc.name,
+          type: sc.type,
+          people: sc.people,
+          targetFps: sc.targetFps,
+          ...summary
+        };
         log(`${sc.name}: Target: ${sc.targetFps}, Achieved Render FPS: ${summary.fps}, Skipped: ${summary.scheduler.skipped}, Total Frame: ${summary.stats.totalFrameMs.avg}ms (P95: ${summary.stats.totalFrameMs.p95}ms)`);
 
         const row = document.createElement('tr');

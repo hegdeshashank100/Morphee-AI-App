@@ -1174,7 +1174,7 @@ function loop() {
     schedulerSkippedFrames: renderScheduler.skippedFrames,
     schedulerRenderedFrames: renderScheduler.renderedFrames,
     pacingErrorMs: renderGate.pacingErrorMs,
-    frameIntervalMs: renderGate.isDue ? renderGate.renderDeltaMs : dtFrame,
+    frameIntervalMs: renderGate.isDue ? renderGate.renderDeltaMs : 0,
     faceMs: faceInferMs,
     poseMs: poseInferMs,
     handsMs: handInferMs,
