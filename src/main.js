@@ -259,6 +259,7 @@ if (typeof window !== 'undefined') {
   window.__morpheePerformance = performanceManager;
   window.__morpheeSettings = settingsManager;
   window.__morpheeScheduler = renderScheduler;
+  window.__morpheeInferenceScheduler = inferenceScheduler;
   window.__multiPersonHud = multiPersonHud;
   window.__morpheeCameraNav = cameraNavigator;
   window.__morpheeCameraState = cameraState;
@@ -270,14 +271,17 @@ if (typeof window !== 'undefined') {
 // 1. Establish two-way binding between UI elements and settingsManager
 settingsManager.bindUI(document);
 
-// 2. Synchronize PerformanceManager & RenderScheduler with initial settings
+// 2. Synchronize PerformanceManager, RenderScheduler & InferenceScheduler with initial settings
 const initialTargetFps = settingsManager.get('targetFps');
+const initialProfile = settingsManager.get('performanceProfile');
 performanceManager.setTargetFps(initialTargetFps);
 renderScheduler.setTargetFps(initialTargetFps);
 inferenceScheduler.setTargetFps(initialTargetFps);
 faceRenderer.setScheduler(renderScheduler);
 
-performanceManager.setMode(settingsManager.get('performanceProfile'));
+performanceManager.setInferenceScheduler(inferenceScheduler);
+performanceManager.setMode(initialProfile);
+inferenceScheduler.setPerformanceProfile(initialProfile);
 performanceManager.setUserPixelRatio(settingsManager.get('pixelRatio'));
 faceRenderer.setPixelRatio(performanceManager.getEffectivePixelRatio());
 faceRenderer.setAntialiasing(settingsManager.get('antiAliasing'));
@@ -291,6 +295,7 @@ settingsManager.on('targetFps', (val) => {
 
 settingsManager.on('performanceProfile', (val) => {
   performanceManager.setMode(val);
+  inferenceScheduler.setPerformanceProfile(val);
 });
 
 settingsManager.on('pixelRatio', (val) => {
@@ -576,7 +581,10 @@ function handleWorkerResult(payload) {
     lastBodyResult.poseCount = poseResult.poseCount;
     lastBodyResult.pose = poseResult.pose;
     lastBodyResult.poseConfidence = poseResult.poseConfidence;
+    lastBodyResult.isPoseSkipped = false;
     inferenceScheduler.recordPoseResult(now, poseResult, timing?.poseInferMs || 0);
+  } else {
+    lastBodyResult.isPoseSkipped = true;
   }
 
   if (handResult) {
@@ -584,7 +592,10 @@ function handleWorkerResult(payload) {
     lastBodyResult.handCount = handResult.handCount;
     lastBodyResult.handsRaw = handResult.handsRaw;
     lastBodyResult.handConfidence = handResult.handConfidence;
+    lastBodyResult.isHandSkipped = false;
     inferenceScheduler.recordHandResult(now, handResult, timing?.handInferMs || 0);
+  } else {
+    lastBodyResult.isHandSkipped = true;
   }
 
   const tTrack0 = performance.now();
@@ -937,6 +948,14 @@ function loop() {
 
   // 1. Query intelligent inference schedule & hand-presence gating from InferenceScheduler
   const currentTracks = personTracker ? Array.from(personTracker.tracks.values()) : [];
+  const workerMetrics = workerManager.getRecentMetrics();
+  inferenceScheduler.updateMetrics({
+    activeTracks: currentTracks.length,
+    workerLatencyMs: workerMetrics.workerComputeMs,
+    droppedFramesRatio: workerMetrics.droppedFramesRatio,
+    now
+  });
+
   const schedule = inferenceScheduler.getSchedule(now, {
     bodyTracking,
     handTracking,

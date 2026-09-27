@@ -144,8 +144,22 @@ export class PerformanceManager {
     // User pixel ratio preference
     this.userPixelRatio = options.userPixelRatio ?? 1.5;
 
+    // Optional synchronized InferenceScheduler
+    this._inferenceScheduler = null;
+
     // Callback when tier changes
     this.onTierChanged = null;
+  }
+
+  /**
+   * Links InferenceScheduler for coordinated adaptive performance.
+   * @param {Object} scheduler
+   */
+  setInferenceScheduler(scheduler) {
+    this._inferenceScheduler = scheduler || null;
+    if (this._inferenceScheduler) {
+      this._inferenceScheduler.setPerformanceProfile(this.mode);
+    }
   }
 
   /**
@@ -171,6 +185,9 @@ export class PerformanceManager {
       this.mode = upper;
       if (this.mode !== 'AUTO') {
         this._setTier(PERFORMANCE_TIERS[upper], 'User manual selection');
+      }
+      if (this._inferenceScheduler) {
+        this._inferenceScheduler.setPerformanceProfile(this.mode === 'AUTO' ? this.currentTier : this.mode);
       }
     }
   }
@@ -374,6 +391,10 @@ export class PerformanceManager {
     this._lastTierChangeMs = now;
 
     console.log(`[PerformanceManager] Tier transition: ${prevTier} -> ${newTier} | Reason: ${reason}`);
+
+    if (this._inferenceScheduler && this.mode === 'AUTO') {
+      this._inferenceScheduler.setPerformanceProfile(newTier);
+    }
 
     if (this.onTierChanged) {
       this.onTierChanged({

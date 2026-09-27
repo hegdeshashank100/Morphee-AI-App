@@ -21,10 +21,50 @@ export const HAND_PRESENCE_STATE = {
   ABSENT: 'ABSENT'        // Wrists outside camera frame & no hands detected in grace period
 };
 
+export const INFERENCE_PROFILES = {
+  AUTO: 'AUTO',
+  ULTRA: 'ULTRA',
+  HIGH: 'HIGH',
+  MEDIUM: 'MEDIUM',
+  LOW: 'LOW'
+};
+
+export const PROFILE_CONFIGS = {
+  [INFERENCE_PROFILES.ULTRA]: {
+    faceCadenceMs: 0,
+    poseCadenceMs: 16.6,
+    handCadenceMs: 33.3,
+    handProbeIntervalMs: 250,
+    description: 'Full unconstrained fidelity'
+  },
+  [INFERENCE_PROFILES.HIGH]: {
+    faceCadenceMs: 0,
+    poseCadenceMs: 33.3,
+    handCadenceMs: 45.0,
+    handProbeIntervalMs: 350,
+    description: 'High fidelity with standard sample count'
+  },
+  [INFERENCE_PROFILES.MEDIUM]: {
+    faceCadenceMs: 16.6,
+    poseCadenceMs: 50.0,
+    handCadenceMs: 66.6,
+    handProbeIntervalMs: 450,
+    description: 'Balanced: Staggered pose & hand inference'
+  },
+  [INFERENCE_PROFILES.LOW]: {
+    faceCadenceMs: 33.3,
+    poseCadenceMs: 80.0,
+    handCadenceMs: 100.0,
+    handProbeIntervalMs: 600,
+    description: 'Power-saver / throttled: Maximum CPU/GPU relief'
+  }
+};
+
 export class InferenceScheduler {
   /**
    * @param {Object} [options]
    * @param {number} [options.targetFps=60]
+   * @param {string} [options.profile='AUTO']           - Operational profile (AUTO, ULTRA, HIGH, MEDIUM, LOW)
    * @param {number} [options.faceCadenceMs=0]          - Min ms between face inference (0 = every camera frame)
    * @param {number} [options.poseCadenceMs=33.3]       - Min ms between pose inference (~30Hz)
    * @param {number} [options.handCadenceMs=45.0]       - Min ms between active hand inference (~22Hz)
@@ -36,18 +76,35 @@ export class InferenceScheduler {
    */
   constructor(options = {}) {
     this._targetFps = options.targetFps ?? 60;
+    this.profile = (options.profile && INFERENCE_PROFILES[String(options.profile).toUpperCase()])
+      ? String(options.profile).toUpperCase()
+      : INFERENCE_PROFILES.AUTO;
 
-    // Cadence configurations (in milliseconds)
-    this.faceCadenceMs = options.faceCadenceMs ?? 0;
-    this.poseCadenceMs = options.poseCadenceMs ?? 33.3;
-    this.handCadenceMs = options.handCadenceMs ?? 45.0;
-    this.handProbeIntervalMs = options.handProbeIntervalMs ?? 350.0;
+    // Baseline configuration defaults
+    this._baseFaceCadenceMs = options.faceCadenceMs ?? 0;
+    this._basePoseCadenceMs = options.poseCadenceMs ?? 33.3;
+    this._baseHandCadenceMs = options.handCadenceMs ?? 45.0;
+    this._baseHandProbeIntervalMs = options.handProbeIntervalMs ?? 350.0;
     this.handGracePeriodMs = options.handGracePeriodMs ?? 700.0;
+
+    // Effective adaptive cadences (dynamically governed)
+    this._effectiveFaceCadenceMs = this._baseFaceCadenceMs;
+    this._effectivePoseCadenceMs = this._basePoseCadenceMs;
+    this._effectiveHandCadenceMs = this._baseHandCadenceMs;
+    this._effectiveHandProbeIntervalMs = this._baseHandProbeIntervalMs;
 
     // Staleness limits (in milliseconds)
     this.staleHandThresholdMs = options.staleHandThresholdMs ?? 500.0;
     this.stalePoseThresholdMs = options.stalePoseThresholdMs ?? 1000.0;
     this.staleFaceThresholdMs = options.staleFaceThresholdMs ?? 1000.0;
+
+    // Adaptive Governor State
+    this._activeTrackCount = 1;
+    this._measuredWorkerLatencyMs = 14.0;
+    this._droppedFramesRatio = 0.0;
+    this._stressFactor = 1.0;
+    this._lastAdaptationMs = 0;
+    this._adaptationCooldownMs = 1200; // Anti-oscillation hysteresis hold (ms)
 
     // Execution tracking timestamps (performance.now monotonic clock)
     this._lastFaceTime = 0;
@@ -88,6 +145,43 @@ export class InferenceScheduler {
 
     // Cycle index for frame-to-frame interleaving
     this._cycleIndex = 0;
+
+    // Initialize with profile if non-AUTO specified
+    if (this.profile !== INFERENCE_PROFILES.AUTO) {
+      this.setPerformanceProfile(this.profile);
+    }
+  }
+
+  get faceCadenceMs() {
+    return this._effectiveFaceCadenceMs;
+  }
+  set faceCadenceMs(v) {
+    this._baseFaceCadenceMs = v;
+    this._effectiveFaceCadenceMs = v;
+  }
+
+  get poseCadenceMs() {
+    return this._effectivePoseCadenceMs;
+  }
+  set poseCadenceMs(v) {
+    this._basePoseCadenceMs = v;
+    this._effectivePoseCadenceMs = v;
+  }
+
+  get handCadenceMs() {
+    return this._effectiveHandCadenceMs;
+  }
+  set handCadenceMs(v) {
+    this._baseHandCadenceMs = v;
+    this._effectiveHandCadenceMs = v;
+  }
+
+  get handProbeIntervalMs() {
+    return this._effectiveHandProbeIntervalMs;
+  }
+  set handProbeIntervalMs(v) {
+    this._baseHandProbeIntervalMs = v;
+    this._effectiveHandProbeIntervalMs = v;
   }
 
   get generation() {
@@ -102,6 +196,10 @@ export class InferenceScheduler {
     return this._handGatingReason;
   }
 
+  get stressFactor() {
+    return this._stressFactor;
+  }
+
   /**
    * Updates target FPS objective without resetting state machines.
    * @param {number} fps
@@ -111,6 +209,127 @@ export class InferenceScheduler {
     if (![30, 45, 60].includes(val)) return false;
     this._targetFps = val;
     return true;
+  }
+
+  /**
+   * Sets the operational performance profile ('AUTO', 'ULTRA', 'HIGH', 'MEDIUM', 'LOW').
+   * @param {string} profile
+   * @returns {boolean} True if accepted
+   */
+  setPerformanceProfile(profile) {
+    const upper = String(profile).toUpperCase();
+    if (upper === INFERENCE_PROFILES.AUTO) {
+      this.profile = INFERENCE_PROFILES.AUTO;
+      this._applyStressToCadences(this._stressFactor);
+      return true;
+    }
+    if (PROFILE_CONFIGS[upper]) {
+      this.profile = upper;
+      const cfg = PROFILE_CONFIGS[upper];
+      this._effectiveFaceCadenceMs = cfg.faceCadenceMs;
+      this._effectivePoseCadenceMs = cfg.poseCadenceMs;
+      this._effectiveHandCadenceMs = cfg.handCadenceMs;
+      this._effectiveHandProbeIntervalMs = cfg.handProbeIntervalMs;
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Updates runtime performance metrics for dynamic adaptive scheduling.
+   *
+   * @param {Object} metrics
+   * @param {number} [metrics.activeTracks=1]
+   * @param {number} [metrics.workerLatencyMs=0]
+   * @param {number} [metrics.droppedFramesRatio=0]
+   * @param {number} [metrics.now]
+   */
+  updateMetrics({ activeTracks = 1, workerLatencyMs = 0, droppedFramesRatio = 0, now = performance.now() } = {}) {
+    this._activeTrackCount = Math.max(1, activeTracks);
+    if (typeof workerLatencyMs === 'number' && workerLatencyMs > 0) {
+      // Rapid response to rising latency spikes (alpha = 0.55), smooth descent when recovering (alpha = 0.25)
+      const alpha = workerLatencyMs > this._measuredWorkerLatencyMs ? 0.55 : 0.25;
+      this._measuredWorkerLatencyMs = (this._measuredWorkerLatencyMs * (1 - alpha)) + (workerLatencyMs * alpha);
+    }
+    if (typeof droppedFramesRatio === 'number') {
+      const dropAlpha = droppedFramesRatio > this._droppedFramesRatio ? 0.60 : 0.20;
+      this._droppedFramesRatio = (this._droppedFramesRatio * (1 - dropAlpha)) + (droppedFramesRatio * dropAlpha);
+    }
+
+    if (this.profile === INFERENCE_PROFILES.AUTO) {
+      this._evaluateAutoAdaptation(now);
+    }
+  }
+
+  /**
+   * Evaluates system stress and adjusts cadences with hysteresis dampening.
+   * @private
+   */
+  _evaluateAutoAdaptation(now) {
+    // 1. Person track load factor
+    let trackFactor = 1.0;
+    if (this._activeTrackCount === 2) trackFactor = 1.20;
+    else if (this._activeTrackCount >= 3 && this._activeTrackCount <= 5) trackFactor = 1.50;
+    else if (this._activeTrackCount > 5) trackFactor = 2.20;
+
+    // 2. Latency stress: above 28ms starts scaling
+    let latencyFactor = 1.0;
+    if (this._measuredWorkerLatencyMs > 28.0) {
+      latencyFactor = 1.0 + Math.min(1.5, (this._measuredWorkerLatencyMs - 28.0) / 20.0);
+    }
+
+    // 3. Drop rate stress: above 10% dropped frames starts scaling
+    let dropFactor = 1.0;
+    if (this._droppedFramesRatio > 0.10) {
+      dropFactor = 1.0 + Math.min(1.5, this._droppedFramesRatio * 2.0);
+    }
+
+    const targetStress = Math.max(trackFactor, latencyFactor * dropFactor);
+
+    // Hysteresis logic:
+    // Degrade quickly (< 150ms) to relieve worker backlog and protect render pacing.
+    // Recover slowly (require at least _adaptationCooldownMs) to avoid oscillating.
+    const isDegrading = targetStress > (this._stressFactor + 0.10);
+    const isRecovering = targetStress < (this._stressFactor - 0.10);
+
+    if (isDegrading || (isRecovering && (now - this._lastAdaptationMs >= this._adaptationCooldownMs))) {
+      this._stressFactor = targetStress;
+      this._lastAdaptationMs = now;
+      this._applyStressToCadences(this._stressFactor);
+    }
+  }
+
+  /**
+   * Applies stress factor to derive bounded effective cadences.
+   * Invariant: Face never exceeds 45ms, Pose never exceeds 100ms, Hands never exceed 125ms.
+   * @private
+   */
+  _applyStressToCadences(stress) {
+    if (stress <= 1.05) {
+      // 1-Person healthy fast path
+      this._effectiveFaceCadenceMs = 0;
+      this._effectivePoseCadenceMs = 33.3;
+      this._effectiveHandCadenceMs = 45.0;
+      this._effectiveHandProbeIntervalMs = 350.0;
+    } else if (stress <= 1.35) {
+      // 2 People or mild latency
+      this._effectiveFaceCadenceMs = 0;
+      this._effectivePoseCadenceMs = 40.0;
+      this._effectiveHandCadenceMs = 55.0;
+      this._effectiveHandProbeIntervalMs = 380.0;
+    } else if (stress <= 1.85) {
+      // 4 People or moderate worker latency (>35ms)
+      this._effectiveFaceCadenceMs = 16.6;
+      this._effectivePoseCadenceMs = 55.0;
+      this._effectiveHandCadenceMs = 75.0;
+      this._effectiveHandProbeIntervalMs = 420.0;
+    } else {
+      // 8 People or heavy worker latency (>45ms) / frame drops
+      this._effectiveFaceCadenceMs = 33.3; // Clamped: face never slower than ~30Hz
+      this._effectivePoseCadenceMs = 75.0; // Clamped: pose never slower than ~13Hz
+      this._effectiveHandCadenceMs = 95.0; // Clamped: hands never slower than ~10Hz
+      this._effectiveHandProbeIntervalMs = 500.0;
+    }
   }
 
   /**
@@ -130,6 +349,11 @@ export class InferenceScheduler {
     this._lastGlobalHandDetectionMs = 0;
     this._handGatingReason = 'reset';
     this._cycleIndex = 0;
+    this._lastAdaptationMs = 0;
+    this._stressFactor = 1.0;
+    if (this.profile === INFERENCE_PROFILES.AUTO) {
+      this._applyStressToCadences(1.0);
+    }
   }
 
   /**
@@ -297,17 +521,17 @@ export class InferenceScheduler {
     // 1. Evaluate hand presence
     const handPresence = this.evaluateHandPresence(trackedPersons, timestampMs);
 
-    // 2. Determine target intervals
-    const faceInterval = this.faceCadenceMs;
-    const poseInterval = this.poseCadenceMs;
+    // 2. Determine target intervals from effective adaptive cadences
+    const faceInterval = this._effectiveFaceCadenceMs;
+    const poseInterval = this._effectivePoseCadenceMs;
 
-    let handInterval = this.handCadenceMs;
+    let handInterval = this._effectiveHandCadenceMs;
     if (handPresence === HAND_PRESENCE_STATE.ABSENT) {
       // Reduced-frequency verification probe when hands are outside camera view
-      handInterval = this.handProbeIntervalMs;
+      handInterval = this._effectiveHandProbeIntervalMs;
     } else if (handPresence === HAND_PRESENCE_STATE.OCCLUDED) {
       // Slightly accelerated probe when wrists are on screen looking for hands
-      handInterval = Math.max(33.3, this.handCadenceMs * 0.85);
+      handInterval = Math.max(33.3, this._effectiveHandCadenceMs * 0.85);
     }
 
     // 3. Cadence checks
@@ -315,24 +539,34 @@ export class InferenceScheduler {
     const elapsedPose = timestampMs - this._lastPoseTime;
     const elapsedHands = timestampMs - this._lastHandsTime;
 
-    const dueFace = this._lastFaceTime === 0 || (elapsedFace >= faceInterval - 2.0);
-    const duePose = bodyTracking && (this._lastPoseTime === 0 || (elapsedPose >= poseInterval - 2.0));
-    const dueHands = handTracking && (this._lastHandsTime === 0 || (elapsedHands >= handInterval - 2.0));
+    let dueFace = this._lastFaceTime === 0 || (elapsedFace >= faceInterval - 2.0);
+    let duePose = bodyTracking && (this._lastPoseTime === 0 || (elapsedPose >= poseInterval - 2.0));
+    let dueHands = handTracking && (this._lastHandsTime === 0 || (elapsedHands >= handInterval - 2.0));
 
-    // 4. Staggered Interleaving Policy:
-    // To prevent 42ms synchronous main-thread stalls, heavy models (Pose ~7ms + Hands ~12ms)
-    // are interleaved so Face + Pose + Hands NEVER all execute in the exact same frame!
+    // 4. ANTI-STARVATION FAIRNESS GUARANTEES:
+    // If a modality is due or has exceeded its starvation threshold, force it!
+    const poseStarvationThreshold = Math.max(poseInterval * 1.6, 90.0);
+    const handStarvationThreshold = Math.max(handInterval * 1.6, 110.0);
+
+    const poseStarved = bodyTracking && this._lastPoseTime > 0 && (elapsedPose >= poseStarvationThreshold);
+    const handStarved = handTracking && handPresence === HAND_PRESENCE_STATE.PRESENT && this._lastHandsTime > 0 && (elapsedHands >= handStarvationThreshold);
+
+    if (poseStarved) duePose = true;
+    if (handStarved) dueHands = true;
+
+    // 5. Staggered Interleaving Policy:
+    // To prevent multi-model compute spikes, when Face + Pose + Hands are all due:
+    // Heavy models (Pose and Hands) are interleaved so Face + Pose + Hands NEVER all execute in the exact same frame!
     let runFace = dueFace;
     let runPose = duePose;
     let runHands = dueHands;
 
-    // If both heavy models (Pose and Hands) are due together with Face on the same frame:
-    // Prioritize Face (expressive avatar) + Pose (kinematic root), defer Hands to next frame.
-    // When hands are actively present, alternate:
-    // Even cycle: Face + Pose (Hands deferred)
-    // Odd cycle: Face + Hands (Pose deferred)
     if (runFace && runPose && runHands) {
-      if (this._cycleIndex % 2 === 0) {
+      if (handStarved && !poseStarved) {
+        runPose = false;
+      } else if (poseStarved && !handStarved) {
+        runHands = false;
+      } else if (this._cycleIndex % 2 === 0) {
         runHands = false; // Defer hands to next cycle
       } else {
         runPose = false;  // Defer pose to next cycle
@@ -450,6 +684,14 @@ export class InferenceScheduler {
     }
 
     return {
+      profile: this.profile,
+      stressFactor: Number(this._stressFactor.toFixed(2)),
+      effectiveFaceCadenceMs: this._effectiveFaceCadenceMs,
+      effectivePoseCadenceMs: this._effectivePoseCadenceMs,
+      effectiveHandCadenceMs: this._effectiveHandCadenceMs,
+      measuredWorkerLatencyMs: Number(this._measuredWorkerLatencyMs.toFixed(1)),
+      droppedFramesRatio: Number(this._droppedFramesRatio.toFixed(3)),
+      activeTrackCount: this._activeTrackCount,
       faceCadenceHz: this._faceRate,
       poseCadenceHz: this._poseRate,
       handCadenceHz: this._handRate,

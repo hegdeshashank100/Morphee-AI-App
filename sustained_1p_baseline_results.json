@@ -1,0 +1,129 @@
+{
+  "scenario": "1P_BASELINE",
+  "requestedPeople": 1,
+  "durationSec": 10,
+  "targetFps": 60,
+  "isLiveWebcam": false,
+  "totalFramesMeasured": 1396,
+  "totalFramesRendered": 585,
+  "achievedRenderFps": 58.5,
+  "achievedFaceInferenceFps": 139.5,
+  "achievedPoseInferenceFps": 139.5,
+  "achievedHandInferenceFps": 139.5,
+  "frameIntervalMs": {
+    "avg": 18.97,
+    "median": 18.7,
+    "p95": 21.53,
+    "p99": 21.8,
+    "min": 14.67,
+    "max": 283.4
+  },
+  "frameLatencyMs": {
+    "avg": 1.69,
+    "median": 0.3,
+    "p95": 4,
+    "p99": 5.7,
+    "min": 0,
+    "max": 282.3
+  },
+  "mainThreadBlockingMs": {
+    "avg": 1.69,
+    "median": 0.3,
+    "p95": 4,
+    "p99": 5.7,
+    "min": 0,
+    "max": 282.3
+  },
+  "workerComputeMs": {
+    "avg": 25.2,
+    "median": 20.2,
+    "p95": 26.7,
+    "p99": 31.2,
+    "min": 14.1,
+    "max": 1153.6
+  },
+  "memory": {
+    "initialMb": 41.35,
+    "finalMb": 53.97,
+    "peakMb": 54.1,
+    "growthMb": 12.62,
+    "growthRateMbPerMin": 75.68,
+    "samplesCount": 10,
+    "timeSeries": [
+      {
+        "timeSec": 0.00010000000149011611,
+        "usedMb": 41.35,
+        "totalMb": 50.18
+      },
+      {
+        "timeSec": 1.00539999999851,
+        "usedMb": 51.45,
+        "totalMb": 63.91
+      },
+      {
+        "timeSec": 2.00839999999851,
+        "usedMb": 49.97,
+        "totalMb": 64.16
+      },
+      {
+        "timeSec": 3.00839999999851,
+        "usedMb": 47.77,
+        "totalMb": 64.16
+      },
+      {
+        "timeSec": 4.008300000000745,
+        "usedMb": 50.96,
+        "totalMb": 64.66
+      },
+      {
+        "timeSec": 5.00860000000149,
+        "usedMb": 54.1,
+        "totalMb": 64.66
+      },
+      {
+        "timeSec": 6.0085,
+        "usedMb": 50.55,
+        "totalMb": 64.67
+      },
+      {
+        "timeSec": 7.01560000000149,
+        "usedMb": 53.71,
+        "totalMb": 64.67
+      },
+      {
+        "timeSec": 8.025,
+        "usedMb": 50.81,
+        "totalMb": 64.67
+      },
+      {
+        "timeSec": 9.025300000000746,
+        "usedMb": 53.97,
+        "totalMb": 65.17
+      }
+    ]
+  },
+  "workerTelemetry": {
+    "status": "TERMINATED",
+    "activeDelegate": "GPU",
+    "generationId": 1,
+    "inFlightSequence": 363,
+    "roundTripMs": 29.300000000745058,
+    "workerComputeMs": 26.300000000745058,
+    "faceInferMs": 7,
+    "poseInferMs": 12.399999998509884,
+    "handInferMs": 6.900000002235174,
+    "dispatchedFrames": 363,
+    "completedFrames": 362,
+    "droppedFrames": 0,
+    "staleResultsRejected": 0,
+    "stallRecoveryCount": 0
+  },
+  "trackingIntegrity": {
+    "invariantViolations": 0,
+    "totalTracksCreated": 1,
+    "trackIdSwitches": 0,
+    "reacquisitionsTotal": 0,
+    "lostFramesTotal": 0
+  },
+  "status": "PASS"
+}

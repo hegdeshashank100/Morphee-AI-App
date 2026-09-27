@@ -47,6 +47,12 @@ export class WorkerManager {
     this._maxRestarts = 3;
     this._restartWindowMs = 60000;
 
+    // Rolling 1-second drop ratio tracking
+    this._recentDispatched = 0;
+    this._recentDropped = 0;
+    this._lastRateResetTime = 0;
+    this._recentDroppedRatio = 0.0;
+
     // Telemetry
     this.telemetry = {
       status: 'UNINITIALIZED',
@@ -187,7 +193,17 @@ export class WorkerManager {
    * @returns {boolean} True if dispatched, False if dropped/busy
    */
   dispatchFrame({ bitmap, timestampMs, runFace = true, runPose = true, runHands = true }) {
+    const now = performance.now();
+    if (this._lastRateResetTime === 0 || (now - this._lastRateResetTime >= 1000)) {
+      const total = this._recentDispatched + this._recentDropped;
+      this._recentDroppedRatio = total > 0 ? (this._recentDropped / total) : 0;
+      this._recentDispatched = 0;
+      this._recentDropped = 0;
+      this._lastRateResetTime = now;
+    }
+
     if (this.status !== 'READY' || !this.worker) {
+      this._recentDropped++;
       if (bitmap && typeof bitmap.close === 'function') {
         try { bitmap.close(); } catch { /* ignore */ }
       }
@@ -197,6 +213,7 @@ export class WorkerManager {
     // Single-Flight guard: Drop frame if previous inference is still in-flight
     if (this.isBusy) {
       this.telemetry.droppedFrames++;
+      this._recentDropped++;
       if (bitmap && typeof bitmap.close === 'function') {
         try { bitmap.close(); } catch { /* ignore */ }
       }
@@ -210,6 +227,7 @@ export class WorkerManager {
     this.inFlightDispatchTime = performance.now();
     this.telemetry.inFlightSequence = seq;
     this.telemetry.dispatchedFrames++;
+    this._recentDispatched++;
 
     // Arm stall watchdog timer
     this._armStallTimer();
@@ -353,7 +371,15 @@ export class WorkerManager {
       this._lastRestartMs = now;
       console.warn(`[WorkerManager] Restarting worker (attempt ${this._restartCount}/${this._maxRestarts})...`);
       this.incrementGeneration();
-      this.init(this._cachedConfig).catch(err => {
+
+      // Hardware fallback resilience: If worker stalled on GPU, fall back to CPU for recovery
+      const restartConfig = { ...this._cachedConfig };
+      if (this._restartCount > 1 && restartConfig.delegate === 'GPU') {
+        console.warn('[WorkerManager] Repeated stall on GPU delegate; falling back to CPU for recovery.');
+        restartConfig.delegate = 'CPU';
+      }
+
+      this.init(restartConfig).catch(err => {
         console.error('[WorkerManager] Worker restart failed:', err);
       });
     } else if (this._restartCount >= this._maxRestarts) {
@@ -361,6 +387,29 @@ export class WorkerManager {
       this.status = 'ERROR';
       this.telemetry.status = 'ERROR';
     }
+  }
+
+  /**
+   * Returns recent performance metrics for adaptive scheduling and profiler.
+   * @returns {Object}
+   */
+  getRecentMetrics() {
+    return {
+      status: this.status,
+      isBusy: this.isBusy,
+      activeDelegate: this.activeDelegate,
+      roundTripMs: this.telemetry.roundTripMs,
+      workerComputeMs: this.telemetry.workerComputeMs,
+      faceInferMs: this.telemetry.faceInferMs,
+      poseInferMs: this.telemetry.poseInferMs,
+      handInferMs: this.telemetry.handInferMs,
+      droppedFramesRatio: this._recentDroppedRatio,
+      totalDispatched: this.telemetry.dispatchedFrames,
+      totalCompleted: this.telemetry.completedFrames,
+      totalDropped: this.telemetry.droppedFrames,
+      generationId: this.generationId,
+      inFlightSequence: this.inFlightSequence
+    };
   }
 
   /**
