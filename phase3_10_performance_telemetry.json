@@ -1,0 +1,375 @@
+{
+  "faceOnly": {
+    "name": "Condition A: Face Only (Phase 3.8 equivalent)",
+    "sampleCount": 40,
+    "workerComputeStats": {
+      "mean": 8.01,
+      "p50": 8,
+      "p95": 14.5,
+      "p99": 24.4,
+      "min": 5.1,
+      "max": 24.4
+    },
+    "roundTripStats": {
+      "mean": 8.68,
+      "p50": 8.5,
+      "p95": 18.7,
+      "p99": 24.6,
+      "min": 5.5,
+      "max": 24.6
+    },
+    "faceStats": {
+      "mean": 8,
+      "p50": 8,
+      "p95": 14.5,
+      "p99": 24.4,
+      "min": 5.1,
+      "max": 24.4
+    },
+    "poseStats": {
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "min": 0,
+      "max": 0
+    },
+    "handStats": {
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "min": 0,
+      "max": 0
+    },
+    "fpsStats": {
+      "mean": 54.61,
+      "p50": 54.6,
+      "p95": 54.9,
+      "p99": 54.9,
+      "min": 54.3,
+      "max": 54.9
+    },
+    "activeDelegate": "GPU"
+  },
+  "faceAndPose": {
+    "name": "Condition B: Face + Pose (Hands Disabled)",
+    "sampleCount": 40,
+    "workerComputeStats": {
+      "mean": 21.71,
+      "p50": 21.3,
+      "p95": 37.2,
+      "p99": 38.2,
+      "min": 15.6,
+      "max": 38.2
+    },
+    "roundTripStats": {
+      "mean": 23.01,
+      "p50": 22.1,
+      "p95": 37.5,
+      "p99": 38.4,
+      "min": 18.8,
+      "max": 38.4
+    },
+    "faceStats": {
+      "mean": 7.46,
+      "p50": 6.8,
+      "p95": 17.6,
+      "p99": 20.9,
+      "min": 5.3,
+      "max": 20.9
+    },
+    "poseStats": {
+      "mean": 14.25,
+      "p50": 15,
+      "p95": 16.8,
+      "p99": 32.2,
+      "min": 9.6,
+      "max": 32.2
+    },
+    "handStats": {
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "min": 0,
+      "max": 0
+    },
+    "fpsStats": {
+      "mean": 54.51,
+      "p50": 54.5,
+      "p95": 55.3,
+      "p99": 55.3,
+      "min": 52.7,
+      "max": 55.3
+    },
+    "activeDelegate": "GPU"
+  },
+  "fullPipeline": {
+    "name": "Condition C: Full Pipeline (Face + Pose + Hands)",
+    "sampleCount": 40,
+    "workerComputeStats": {
+      "mean": 21.08,
+      "p50": 21.5,
+      "p95": 24.4,
+      "p99": 24.4,
+      "min": 16.1,
+      "max": 24.4
+    },
+    "roundTripStats": {
+      "mean": 22.46,
+      "p50": 22.9,
+      "p95": 24.6,
+      "p99": 25.1,
+      "min": 17.2,
+      "max": 25.1
+    },
+    "faceStats": {
+      "mean": 7.14,
+      "p50": 7.2,
+      "p95": 8.7,
+      "p99": 8.9,
+      "min": 5.5,
+      "max": 8.9
+    },
+    "poseStats": {
+      "mean": 10.95,
+      "p50": 14.7,
+      "p95": 16.5,
+      "p99": 18.2,
+      "min": 0,
+      "max": 18.2
+    },
+    "handStats": {
+      "mean": 3.39,
+      "p50": 0,
+      "p95": 15.6,
+      "p99": 15.7,
+      "min": 0,
+      "max": 15.7
+    },
+    "fpsStats": {
+      "mean": 54.46,
+      "p50": 54.4,
+      "p95": 55,
+      "p99": 55.1,
+      "min": 54,
+      "max": 55.1
+    },
+    "activeDelegate": "GPU"
+  },
+  "profiles": {
+    "ULTRA": {
+      "name": "Profile: ULTRA",
+      "sampleCount": 30,
+      "workerComputeStats": {
+        "mean": 20.66,
+        "p50": 21,
+        "p95": 24.4,
+        "p99": 24.9,
+        "min": 16.1,
+        "max": 24.9
+      },
+      "roundTripStats": {
+        "mean": 22.2,
+        "p50": 21.9,
+        "p95": 24.8,
+        "p99": 25.2,
+        "min": 19.4,
+        "max": 25.2
+      },
+      "faceStats": {
+        "mean": 7,
+        "p50": 6.7,
+        "p95": 8.7,
+        "p99": 9.8,
+        "min": 5.7,
+        "max": 9.8
+      },
+      "poseStats": {
+        "mean": 13.65,
+        "p50": 15.1,
+        "p95": 16.9,
+        "p99": 17.5,
+        "min": 10.3,
+        "max": 17.5
+      },
+      "handStats": {
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "min": 0,
+        "max": 0
+      },
+      "fpsStats": {
+        "mean": 54.08,
+        "p50": 54,
+        "p95": 54.6,
+        "p99": 54.8,
+        "min": 53.7,
+        "max": 54.8
+      },
+      "activeDelegate": "GPU"
+    },
+    "HIGH": {
+      "name": "Profile: HIGH",
+      "sampleCount": 30,
+      "workerComputeStats": {
+        "mean": 21,
+        "p50": 21.2,
+        "p95": 25.1,
+        "p99": 32,
+        "min": 14.6,
+        "max": 32
+      },
+      "roundTripStats": {
+        "mean": 22.11,
+        "p50": 22.3,
+        "p95": 25.2,
+        "p99": 32.3,
+        "min": 17.2,
+        "max": 32.3
+      },
+      "faceStats": {
+        "mean": 7.06,
+        "p50": 6.8,
+        "p95": 8.9,
+        "p99": 10,
+        "min": 5.6,
+        "max": 10
+      },
+      "poseStats": {
+        "mean": 7.59,
+        "p50": 10.8,
+        "p95": 17.7,
+        "p99": 23.4,
+        "min": 0,
+        "max": 23.4
+      },
+      "handStats": {
+        "mean": 6.36,
+        "p50": 9,
+        "p95": 14.5,
+        "p99": 14.5,
+        "min": 0,
+        "max": 14.5
+      },
+      "fpsStats": {
+        "mean": 54.17,
+        "p50": 54.2,
+        "p95": 55.1,
+        "p99": 55.5,
+        "min": 53.2,
+        "max": 55.5
+      },
+      "activeDelegate": "GPU"
+    },
+    "MEDIUM": {
+      "name": "Profile: MEDIUM",
+      "sampleCount": 30,
+      "workerComputeStats": {
+        "mean": 21.41,
+        "p50": 21.5,
+        "p95": 24.7,
+        "p99": 27.5,
+        "min": 16,
+        "max": 27.5
+      },
+      "roundTripStats": {
+        "mean": 22.51,
+        "p50": 22.3,
+        "p95": 24.9,
+        "p99": 27.7,
+        "min": 19,
+        "max": 27.7
+      },
+      "faceStats": {
+        "mean": 7.11,
+        "p50": 6.4,
+        "p95": 9.1,
+        "p99": 10.2,
+        "min": 5.6,
+        "max": 10.2
+      },
+      "poseStats": {
+        "mean": 13.77,
+        "p50": 15.4,
+        "p95": 17.3,
+        "p99": 18.1,
+        "min": 0,
+        "max": 18.1
+      },
+      "handStats": {
+        "mean": 0.89,
+        "p50": 0,
+        "p95": 13,
+        "p99": 13.8,
+        "min": 0,
+        "max": 13.8
+      },
+      "fpsStats": {
+        "mean": 53.86,
+        "p50": 53.9,
+        "p95": 54.6,
+        "p99": 54.7,
+        "min": 53.3,
+        "max": 54.7
+      },
+      "activeDelegate": "GPU"
+    },
+    "LOW": {
+      "name": "Profile: LOW",
+      "sampleCount": 30,
+      "workerComputeStats": {
+        "mean": 15.2,
+        "p50": 17,
+        "p95": 24.2,
+        "p99": 24.6,
+        "min": 5.9,
+        "max": 24.6
+      },
+      "roundTripStats": {
+        "mean": 16.48,
+        "p50": 19.8,
+        "p95": 25.2,
+        "p99": 25.2,
+        "min": 6.1,
+        "max": 25.2
+      },
+      "faceStats": {
+        "mean": 7.29,
+        "p50": 6.9,
+        "p95": 9.7,
+        "p99": 10.3,
+        "min": 5.8,
+        "max": 10.3
+      },
+      "poseStats": {
+        "mean": 6.04,
+        "p50": 0,
+        "p95": 17.2,
+        "p99": 18.2,
+        "min": 0,
+        "max": 18.2
+      },
+      "handStats": {
+        "mean": 2.32,
+        "p50": 0,
+        "p95": 13.6,
+        "p99": 14.1,
+        "min": 0,
+        "max": 14.1
+      },
+      "fpsStats": {
+        "mean": 53.69,
+        "p50": 53.8,
+        "p95": 54.1,
+        "p99": 54.2,
+        "min": 53,
+        "max": 54.2
+      },
+      "activeDelegate": "GPU"
+    }
+  }
+}

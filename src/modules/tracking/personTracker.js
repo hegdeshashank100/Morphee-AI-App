@@ -394,7 +394,37 @@ export class PersonTracker {
       });
     }
 
-    return features;
+    // Intra-frame duplicate suppression (Non-Maximum Suppression):
+    // If two face detections heavily overlap (IoU > 0.35 or centroids closer than 0.08),
+    // they represent the same physical face detected multiple times by MediaPipe.
+    if (features.length <= 1) {
+      return features;
+    }
+
+    const deduped = [];
+    for (const feat of features) {
+      let isDuplicate = false;
+      for (const kept of deduped) {
+        const dist = Math.hypot(feat.centroid.x - kept.centroid.x, feat.centroid.y - kept.centroid.y);
+        const interX1 = Math.max(feat.bbox.x, kept.bbox.x);
+        const interY1 = Math.max(feat.bbox.y, kept.bbox.y);
+        const interX2 = Math.min(feat.bbox.x + feat.bbox.width, kept.bbox.x + kept.bbox.width);
+        const interY2 = Math.min(feat.bbox.y + feat.bbox.height, kept.bbox.y + kept.bbox.height);
+        const interArea = Math.max(0, interX2 - interX1) * Math.max(0, interY2 - interY1);
+        const unionArea = (feat.bbox.width * feat.bbox.height) + (kept.bbox.width * kept.bbox.height) - interArea;
+        const iou = unionArea > 0 ? interArea / unionArea : 0;
+
+        if (iou > 0.35 || dist < 0.08) {
+          isDuplicate = true;
+          break;
+        }
+      }
+      if (!isDuplicate) {
+        deduped.push(feat);
+      }
+    }
+
+    return deduped;
   }
 
   /**
@@ -569,7 +599,14 @@ export class PersonTracker {
     // Step 4: Spawn new tracks for unmatched face detections (up to maxPeople capacity)
     for (const det of faceDetections) {
       if (!matchedDetectionIndices.has(det.detectionIndex)) {
-        if (this.tracks.size < this.maxPeople) {
+        // Spatial proximity guard: do not spawn a duplicate track if an existing active/coasting
+        // track is already at this physical location (< 0.10 distance).
+        const tooCloseToExistingTrack = Array.from(this.tracks.values()).some(t => {
+          if (t.state === 'TERMINATED') return false;
+          return Math.hypot(t.centroid.x - det.centroid.x, t.centroid.y - det.centroid.y) < 0.10;
+        });
+
+        if (!tooCloseToExistingTrack && this.tracks.size < this.maxPeople) {
           const newId = this.nextTrackId++;
           const newTrack = new TrackedPerson(newId, det.centroid, det.bbox, det.scale, timestampMs);
           newTrack.face = {
