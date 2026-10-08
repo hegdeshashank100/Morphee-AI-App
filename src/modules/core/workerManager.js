@@ -18,15 +18,19 @@ export class WorkerManager {
    * @param {object} options
    * @param {Function} [options.onResult] - Callback when fresh inference results arrive
    * @param {Function} [options.onError] - Callback on worker errors
-   * @param {number} [options.stallTimeoutMs=1500] - In-flight stall timeout in ms
+   * @param {number} [options.stallTimeoutMs=2000] - In-flight stall timeout in ms for steady state
+   * @param {number} [options.warmupTimeoutMs=8000] - Initial frame warmup timeout in ms
    */
   constructor(options = {}) {
     this._onResult = options.onResult || null;
     this._onError = options.onError || null;
-    this._stallTimeoutMs = options.stallTimeoutMs || 1500;
+    this._stallTimeoutMs = options.stallTimeoutMs || 2000;
+    this._warmupTimeoutMs = options.warmupTimeoutMs ?? (options.stallTimeoutMs ? options.stallTimeoutMs : 8000);
+    this._isWarmedUp = false;
+    this._consecutiveCompletedFrames = 0;
 
     this.worker = null;
-    this.status = 'UNINITIALIZED'; // 'UNINITIALIZED' | 'INITIALIZING' | 'READY' | 'ERROR' | 'TERMINATED'
+    this.status = 'UNINITIALIZED'; // 'UNINITIALIZED' | 'INITIALIZING' | 'GPU_WARMUP' | 'READY' | 'ERROR' | 'TERMINATED'
     this.activeDelegate = 'GPU';
 
     // Generational & sequence counters
@@ -64,6 +68,11 @@ export class WorkerManager {
       faceInferMs: 0,
       poseInferMs: 0,
       handInferMs: 0,
+      lastFaceInferMs: 0,
+      lastPoseInferMs: 0,
+      lastHandInferMs: 0,
+      ipcOverheadMs: 0,
+      bitmapCreationMs: 0,
       dispatchedFrames: 0,
       completedFrames: 0,
       droppedFrames: 0,
@@ -114,14 +123,24 @@ export class WorkerManager {
         this.worker.onmessage = (e) => {
           const { type, payload } = e.data || {};
 
-          if (type === 'INIT_SUCCESS') {
+          if (type === 'STATUS') {
+            if (payload && payload.status) {
+              this.status = payload.status;
+              this.telemetry.status = payload.status;
+            }
+          } else if (type === 'INIT_SUCCESS') {
             clearTimeout(initTimeout);
             this.status = 'READY';
             this.activeDelegate = payload.delegate || 'GPU';
             this.telemetry.status = 'READY';
             this.telemetry.activeDelegate = this.activeDelegate;
+            if (payload.timing) {
+              this.telemetry.initTiming = payload.timing;
+            }
+            this._isWarmedUp = (this.activeDelegate !== 'GPU') || (payload.timing && payload.timing.warmupMs > 0);
+            this._consecutiveCompletedFrames = 0;
             this._setupMessageHandler();
-            resolve({ activeDelegate: this.activeDelegate });
+            resolve({ activeDelegate: this.activeDelegate, timing: payload.timing });
           } else if (type === 'INIT_ERROR') {
             clearTimeout(initTimeout);
             this.status = 'ERROR';
@@ -192,7 +211,10 @@ export class WorkerManager {
    * @param {boolean} [params.runHands=true]
    * @returns {boolean} True if dispatched, False if dropped/busy
    */
-  dispatchFrame({ bitmap, timestampMs, runFace = true, runPose = true, runHands = true }) {
+  dispatchFrame({ bitmap, timestampMs, runFace = true, runPose = true, runHands = true, bitmapCreationMs = 0 }) {
+    if (bitmapCreationMs > 0) {
+      this.telemetry.bitmapCreationMs = bitmapCreationMs;
+    }
     const now = performance.now();
     if (this._lastRateResetTime === 0 || (now - this._lastRateResetTime >= 1000)) {
       const total = this._recentDispatched + this._recentDropped;
@@ -287,6 +309,10 @@ export class WorkerManager {
     }
     this.lastProcessedSequenceNumber = payload.sequenceNumber;
     this.telemetry.completedFrames++;
+    this._consecutiveCompletedFrames++;
+    if (this._consecutiveCompletedFrames >= 3) {
+      this._isWarmedUp = true;
+    }
 
     // Update telemetry
     this.telemetry.roundTripMs = roundTripMs;
@@ -295,7 +321,13 @@ export class WorkerManager {
       this.telemetry.faceInferMs = payload.timing.faceInferMs || 0;
       this.telemetry.poseInferMs = payload.timing.poseInferMs || 0;
       this.telemetry.handInferMs = payload.timing.handInferMs || 0;
+
+      // Keep track of the most recent active model timings so interleaved models do not flicker to 0
+      if (payload.timing.faceInferMs > 0) this.telemetry.lastFaceInferMs = payload.timing.faceInferMs;
+      if (payload.timing.poseInferMs > 0) this.telemetry.lastPoseInferMs = payload.timing.poseInferMs;
+      if (payload.timing.handInferMs > 0) this.telemetry.lastHandInferMs = payload.timing.handInferMs;
     }
+    this.telemetry.ipcOverheadMs = Math.max(0, roundTripMs - this.telemetry.workerComputeMs);
 
     // Forward to callback
     if (this._onResult) {
@@ -326,13 +358,18 @@ export class WorkerManager {
 
   /**
    * Arms a stall detection timer for the currently in-flight frame.
+   * Uses warmupTimeoutMs during the initial frames on GPU to allow for any late shader compilation.
    * @private
    */
   _armStallTimer() {
     this._clearStallTimer();
+    const timeout = (!this._isWarmedUp && this.activeDelegate === 'GPU')
+      ? this._warmupTimeoutMs
+      : this._stallTimeoutMs;
+
     this._stallTimer = setTimeout(() => {
       this._handleStall();
-    }, this._stallTimeoutMs);
+    }, timeout);
   }
 
   /**
@@ -403,6 +440,11 @@ export class WorkerManager {
       faceInferMs: this.telemetry.faceInferMs,
       poseInferMs: this.telemetry.poseInferMs,
       handInferMs: this.telemetry.handInferMs,
+      lastFaceInferMs: this.telemetry.lastFaceInferMs,
+      lastPoseInferMs: this.telemetry.lastPoseInferMs,
+      lastHandInferMs: this.telemetry.lastHandInferMs,
+      ipcOverheadMs: this.telemetry.ipcOverheadMs,
+      bitmapCreationMs: this.telemetry.bitmapCreationMs,
       droppedFramesRatio: this._recentDroppedRatio,
       totalDispatched: this.telemetry.dispatchedFrames,
       totalCompleted: this.telemetry.completedFrames,

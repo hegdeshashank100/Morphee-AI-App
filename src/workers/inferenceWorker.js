@@ -35,9 +35,12 @@ self.onmessage = async (e) => {
   if (type === 'INIT') {
     try {
       const { wasmPath, models, delegate = 'GPU', maxPeople = 4 } = payload;
+      const tInit0 = performance.now();
       activeDelegate = delegate;
 
+      const tWasm0 = performance.now();
       const fileset = await FilesetResolver.forVisionTasks(wasmPath);
+      const wasmInitMs = performance.now() - tWasm0;
 
       // Helper to initialize a landmarker with GPU fallback to CPU
       async function createLandmarker(creatorFn, options, name) {
@@ -62,6 +65,7 @@ self.onmessage = async (e) => {
         }
       }
 
+      const tFaceInit0 = performance.now();
       faceLandmarker = await createLandmarker(
         FaceLandmarker.createFromOptions,
         {
@@ -73,7 +77,9 @@ self.onmessage = async (e) => {
         },
         'FaceLandmarker'
       );
+      const faceInitMs = performance.now() - tFaceInit0;
 
+      const tPoseInit0 = performance.now();
       poseLandmarker = await createLandmarker(
         PoseLandmarker.createFromOptions,
         {
@@ -86,7 +92,9 @@ self.onmessage = async (e) => {
         },
         'PoseLandmarker'
       );
+      const poseInitMs = performance.now() - tPoseInit0;
 
+      const tHandInit0 = performance.now();
       handLandmarker = await createLandmarker(
         HandLandmarker.createFromOptions,
         {
@@ -99,7 +107,93 @@ self.onmessage = async (e) => {
         },
         'HandLandmarker'
       );
+      const handInitMs = performance.now() - tHandInit0;
 
+      // Controlled GPU shader & pipeline warmup sequence:
+      // MediaPipe compiles WebGL shaders lazily on the first video frame.
+      // Pre-warming here compiles all shader programs before normal camera frames are processed,
+      // preventing startup hiccups from tripping watchdog stall timers.
+      let warmupMs = 0;
+      let faceWarmupMs = 0;
+      let poseWarmupMs = 0;
+      let handWarmupMs = 0;
+
+      if (activeDelegate === 'GPU') {
+        const tWarmup0 = performance.now();
+        self.postMessage({
+          type: 'STATUS',
+          payload: { status: 'GPU_WARMUP' }
+        });
+
+        let warmupInput = null;
+        let warmupBmp = null;
+        try {
+          if (typeof OffscreenCanvas !== 'undefined') {
+            const canvas = new OffscreenCanvas(256, 256);
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.fillStyle = '#202020';
+              ctx.fillRect(0, 0, 256, 256);
+              // Draw a human-like silhouette to trigger feature extractors
+              ctx.fillStyle = '#ffccaa';
+              ctx.beginPath();
+              ctx.arc(128, 70, 30, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#4488ee';
+              ctx.fillRect(100, 110, 56, 120);
+            }
+            if (typeof createImageBitmap !== 'undefined') {
+              try {
+                warmupBmp = await createImageBitmap(canvas);
+              } catch (_) {}
+            }
+            warmupInput = warmupBmp || canvas;
+          }
+        } catch (canvasErr) {
+          console.warn('[InferenceWorker] OffscreenCanvas warmup creation notice:', canvasErr.message);
+        }
+
+        if (warmupInput) {
+          if (faceLandmarker) {
+            const tf0 = performance.now();
+            try {
+              faceLandmarker.detectForVideo(warmupInput, 1);
+            } catch (wErr) {
+              console.warn('[InferenceWorker] Face GPU warmup notice:', wErr.message);
+            }
+            faceWarmupMs = performance.now() - tf0;
+          }
+
+          if (poseLandmarker) {
+            const tp0 = performance.now();
+            try {
+              poseLandmarker.detectForVideo(warmupInput, 2);
+            } catch (wErr) {
+              console.warn('[InferenceWorker] Pose GPU warmup notice:', wErr.message);
+            }
+            poseWarmupMs = performance.now() - tp0;
+          }
+
+          if (handLandmarker) {
+            const th0 = performance.now();
+            try {
+              handLandmarker.detectForVideo(warmupInput, 3);
+            } catch (wErr) {
+              console.warn('[InferenceWorker] Hand GPU warmup notice:', wErr.message);
+            }
+            handWarmupMs = performance.now() - th0;
+          }
+
+          if (warmupBmp && typeof warmupBmp.close === 'function') {
+            warmupBmp.close();
+          }
+
+          warmupMs = performance.now() - tWarmup0;
+          console.log(`[InferenceWorker] GPU shader warmup completed in ${warmupMs.toFixed(1)}ms (Face: ${faceWarmupMs.toFixed(1)}ms, Pose: ${poseWarmupMs.toFixed(1)}ms, Hand: ${handWarmupMs.toFixed(1)}ms)`);
+        }
+      }
+
+      const totalInitMs = performance.now() - tInit0;
       isInitialized = true;
       self.postMessage({
         type: 'INIT_SUCCESS',
@@ -107,7 +201,18 @@ self.onmessage = async (e) => {
           delegate: activeDelegate,
           faceReady: !!faceLandmarker,
           poseReady: !!poseLandmarker,
-          handReady: !!handLandmarker
+          handReady: !!handLandmarker,
+          timing: {
+            wasmInitMs,
+            faceInitMs,
+            poseInitMs,
+            handInitMs,
+            warmupMs,
+            faceWarmupMs,
+            poseWarmupMs,
+            handWarmupMs,
+            totalInitMs
+          }
         }
       });
     } catch (err) {

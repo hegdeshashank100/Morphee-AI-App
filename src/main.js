@@ -2,7 +2,7 @@ import { LandmarkTracker } from './modules/landmarkTracker.js';
 import { BodyTracker } from './modules/bodyTracker.js';
 import { PersonTracker } from './modules/tracking/personTracker.js';
 import { VrmRenderer as FaceRenderer } from './modules/vrmRenderer.js';
-import { detectGPU, populateGPUInfo } from './modules/gpuDetect.js';
+import { detectGPU, populateGPUInfo, updateActiveInferenceDelegate } from './modules/gpuDetect.js';
 import { assetManager } from './modules/core/assetManager.js';
 import { profiler } from './modules/core/profiler.js';
 import { inferenceScheduler } from './modules/core/inferenceScheduler.js';
@@ -43,8 +43,11 @@ const avatarGrid = document.getElementById('avatarGrid');
 const stripRenderFps = document.getElementById('stripRenderFps');
 const stripFrameTime = document.getElementById('stripFrameTime');
 const stripInference = document.getElementById('stripInference');
-const stripTier = document.getElementById('stripTier');
-const stripBodyHands = document.getElementById('stripBodyHands');
+const stripInferenceFps = document.getElementById('stripInferenceFps');
+const stripTracking = document.getElementById('stripTracking');
+const stripAvatar = document.getElementById('stripAvatar');
+const stripSkipped = document.getElementById('stripSkipped');
+const stripTracks = document.getElementById('stripTracks');
 const stripDelegate = document.getElementById('stripDelegate');
 const toggleDiagBtn = document.getElementById('toggleDiagBtn');
 const closeDiagBtn = document.getElementById('closeDiagBtn');
@@ -66,7 +69,18 @@ const dAvatarSwitches = document.getElementById('dAvatarSwitches');
 const dFaceInfer = document.getElementById('dFaceInfer');
 const dPoseInfer = document.getElementById('dPoseInfer');
 const dHandInfer = document.getElementById('dHandInfer');
+const dTotalInfer = document.getElementById('dTotalInfer');
+const dWorkerCompute = document.getElementById('dWorkerCompute');
+const dRoundTrip = document.getElementById('dRoundTrip');
+const dBitmapCreation = document.getElementById('dBitmapCreation');
+const dIpcOverhead = document.getElementById('dIpcOverhead');
+const dInferenceFps = document.getElementById('dInferenceFps');
+const dThrottleTier = document.getElementById('dThrottleTier');
+const dSkippedPerSec = document.getElementById('dSkippedPerSec');
+const dSkippedInference = document.getElementById('dSkippedInference');
+const dActiveTracks = document.getElementById('dActiveTracks');
 const dTrackFrame = document.getElementById('dTrackFrame');
+const dAvatarUpdate = document.getElementById('dAvatarUpdate');
 const dRenderPass = document.getElementById('dRenderPass');
 
 if (toggleDiagBtn && diagnosticsDrawer) {
@@ -737,6 +751,7 @@ async function startCamera() {
           maxPeople
         });
         console.log(`[Morphee AI] WorkerManager initialized with ${workerManager.activeDelegate} delegate.`);
+        updateActiveInferenceDelegate(workerManager.activeDelegate);
       } catch (workerErr) {
         console.warn('[Morphee AI] Worker initialization failed, falling back to main-thread inference:', workerErr);
       }
@@ -752,6 +767,7 @@ async function startCamera() {
         setStatus('Loading pose + hand tracking models…');
         await bodyTracker.init(gpuInfo.delegate, maxPeople);
       }
+      updateActiveInferenceDelegate(tracker.delegate || 'CPU');
     }
 
     if (personTracker) {
@@ -1039,6 +1055,8 @@ let lastLoopTimestamp = 0;
 let lastLoopVideoTime = -1;
 
 let lastTelemetryUpdateMs = 0;
+let lastReportedDelegate = null;
+let isCreatingBitmap = false;
 
 function loop() {
   if (!running) return;
@@ -1086,27 +1104,36 @@ function loop() {
 
   // 2. Offloaded vs Synchronous Inference Dispatch
   if (workerManager.status === 'READY') {
-    if (isNewCameraFrame && !workerManager.isBusy) {
+    // Adaptive throttle gate: only dispatch if scheduler allows based on measured latency
+    const throttleAllowed = inferenceScheduler.shouldDispatchInference(now);
+    if (isNewCameraFrame && !workerManager.isBusy && !isCreatingBitmap && throttleAllowed) {
       const runFace = schedule.face;
       const runPose = bodyTracking && schedule.pose;
       const runHands = handTracking && schedule.hands;
       if (runFace || runPose || runHands) {
+        isCreatingBitmap = true;
+        inferenceScheduler.recordInferenceDispatch(now);
+        const tBitmap0 = performance.now();
         createImageBitmap(video).then((bitmap) => {
+          isCreatingBitmap = false;
+          const bitmapCreationMs = performance.now() - tBitmap0;
           workerManager.dispatchFrame({
             bitmap,
             timestampMs: now,
             runFace,
             runPose,
-            runHands
+            runHands,
+            bitmapCreationMs
           });
         }).catch(() => {
+          isCreatingBitmap = false;
           // ignore frame capture error during camera transition
         });
       }
     }
-    faceInferMs = workerManager.telemetry.faceInferMs;
-    poseInferMs = workerManager.telemetry.poseInferMs;
-    handInferMs = workerManager.telemetry.handInferMs;
+    faceInferMs = workerManager.telemetry.lastFaceInferMs || workerManager.telemetry.faceInferMs;
+    poseInferMs = workerManager.telemetry.lastPoseInferMs || workerManager.telemetry.poseInferMs;
+    handInferMs = workerManager.telemetry.lastHandInferMs || workerManager.telemetry.handInferMs;
   } else {
     // Synchronous Fallback (Phase 3.1)
     let faceResult = lastFaceResult;
@@ -1334,13 +1361,28 @@ function loop() {
     if (mTier) mTier.textContent = `${telem.mode === 'AUTO' ? 'AUTO · ' : ''}${telem.tier}`;
     if (mTiming) mTiming.textContent = `F:${Math.round(telem.faceInferMs)} P:${Math.round(telem.poseInferMs)} H:${Math.round(telem.handInferMs)}`;
 
+    // Inference scheduler telemetry for enhanced status strip
+    const inferSchedTelem = inferenceScheduler.getTelemetry(now);
+
     // Update Performance Status Strip — truthfully distinguish Target FPS and Actual Render FPS
-    if (stripRenderFps) stripRenderFps.textContent = `Target: ${renderScheduler.targetFps} | Render: ${displayFps.toFixed(1)} FPS`;
+    if (stripRenderFps) stripRenderFps.textContent = `${displayFps.toFixed(1)} FPS`;
     if (stripFrameTime) stripFrameTime.textContent = `${telem.frameTimeMs.toFixed(1)} ms`;
     if (stripInference) stripInference.textContent = `${totalInferMs.toFixed(1)} ms`;
-    if (stripTier) stripTier.textContent = `${telem.mode === 'AUTO' ? 'AUTO · ' : ''}${telem.tier}`;
-    if (stripBodyHands) stripBodyHands.textContent = `${bodyResult.poseCount} pose${bodyResult.poseCount === 1 ? '' : 's'} · ${handStatusText}`;
-    if (stripDelegate) stripDelegate.textContent = gpuInfo.delegate || 'GPU';
+    if (stripInferenceFps) stripInferenceFps.textContent = `${inferSchedTelem.inferenceFps} Hz`;
+    if (stripTracking) stripTracking.textContent = `${(trackingMs + framingMs).toFixed(1)} ms`;
+    if (stripAvatar) stripAvatar.textContent = `${avatarUpdateMs.toFixed(1)} ms`;
+    const totalSkipped = inferSchedTelem.totalSkipped ?? (inferSchedTelem.throttleSkipCount + inferSchedTelem.concurrencyDropCount);
+    if (stripSkipped) {
+      stripSkipped.textContent = `${inferSchedTelem.skipsPerSec}/s (total ${totalSkipped})`;
+      stripSkipped.title = `Rate: ${inferSchedTelem.skipsPerSec} skips/sec | Lifetime Total: ${totalSkipped}`;
+    }
+    if (stripTracks) stripTracks.textContent = `${activePersons.length} active`;
+    const activeDel = workerManager.status === 'READY' ? (workerManager.activeDelegate || 'GPU') : (gpuInfo.delegate || 'GPU');
+    if (stripDelegate) stripDelegate.textContent = activeDel;
+    if (lastReportedDelegate !== activeDel) {
+      lastReportedDelegate = activeDel;
+      updateActiveInferenceDelegate(activeDel);
+    }
 
     // Update Diagnostics Drawer
     if (diagnosticsDrawer && diagnosticsDrawer.style.display !== 'none') {
@@ -1363,19 +1405,51 @@ function loop() {
       if (dTrackSwitches) dTrackSwitches.textContent = `${diag.trackIdSwitches ?? 0}`;
       if (dAvatarSwitches) dAvatarSwitches.textContent = `${avatarAssignmentManager.avatarIdSwitches ?? 0}`;
 
-      const activeFaceMs = tracker.lastInferMs || faceInferMs;
-      const activePoseMs = bodyTracker.lastPoseInferMs || poseInferMs;
-      const activeHandMs = bodyTracker.lastHandInferMs || handInferMs;
+      const activeFaceMs = workerManager.status === 'READY'
+        ? (workerManager.telemetry.lastFaceInferMs || workerManager.telemetry.faceInferMs)
+        : (tracker.lastInferMs || faceInferMs);
+      const activePoseMs = workerManager.status === 'READY'
+        ? (workerManager.telemetry.lastPoseInferMs || workerManager.telemetry.poseInferMs)
+        : (bodyTracker.lastPoseInferMs || poseInferMs);
+      const activeHandMs = workerManager.status === 'READY'
+        ? (workerManager.telemetry.lastHandInferMs || workerManager.telemetry.handInferMs)
+        : (bodyTracker.lastHandInferMs || handInferMs);
+      const activeTotalMs = activeFaceMs + activePoseMs + activeHandMs;
+
       if (dFaceInfer) dFaceInfer.textContent = `${activeFaceMs.toFixed(1)} ms`;
       if (dPoseInfer) dPoseInfer.textContent = `${activePoseMs.toFixed(1)} ms`;
       if (dHandInfer) dHandInfer.textContent = `${activeHandMs.toFixed(1)} ms`;
+      if (dTotalInfer) dTotalInfer.textContent = `${activeTotalMs.toFixed(1)} ms`;
+      if (dWorkerCompute) dWorkerCompute.textContent = `${workerManager.telemetry.workerComputeMs.toFixed(1)} ms`;
+      if (dRoundTrip) dRoundTrip.textContent = `${workerManager.telemetry.roundTripMs.toFixed(1)} ms`;
+      if (dBitmapCreation) dBitmapCreation.textContent = `${workerManager.telemetry.bitmapCreationMs.toFixed(1)} ms`;
+      if (dIpcOverhead) dIpcOverhead.textContent = `${workerManager.telemetry.ipcOverheadMs.toFixed(1)} ms`;
+      if (dInferenceFps) dInferenceFps.textContent = `${inferSchedTelem.inferenceFps} Hz`;
+      if (dThrottleTier) dThrottleTier.textContent = inferSchedTelem.inferenceThrottleTier;
+      if (dSkippedPerSec) dSkippedPerSec.textContent = `${inferSchedTelem.skipsPerSec} /s`;
+      if (dSkippedInference) dSkippedInference.textContent = `${totalSkipped}`;
+      if (dActiveTracks) dActiveTracks.textContent = `${activePersons.length}`;
       if (dTrackFrame) dTrackFrame.textContent = `${(trackingMs + framingMs).toFixed(1)} ms`;
+      if (dAvatarUpdate) dAvatarUpdate.textContent = `${avatarUpdateMs.toFixed(1)} ms`;
       if (dRenderPass) dRenderPass.textContent = `${(renderPassMs || 1.2).toFixed(1)} ms`;
     }
   }
 
   // Diagnostics API introspection for testing & automated verification
   if (typeof window !== 'undefined') {
+    const activeFaceMs = workerManager.status === 'READY'
+      ? (workerManager.telemetry.lastFaceInferMs || workerManager.telemetry.faceInferMs)
+      : (tracker.lastInferMs || faceInferMs);
+    const activePoseMs = workerManager.status === 'READY'
+      ? (workerManager.telemetry.lastPoseInferMs || workerManager.telemetry.poseInferMs)
+      : (bodyTracker.lastPoseInferMs || poseInferMs);
+    const activeHandMs = workerManager.status === 'READY'
+      ? (workerManager.telemetry.lastHandInferMs || workerManager.telemetry.handInferMs)
+      : (bodyTracker.lastHandInferMs || handInferMs);
+    const activeTotalMs = activeFaceMs + activePoseMs + activeHandMs;
+    const inferSchedTelem = inferenceScheduler.getTelemetry(now);
+    const totalSkipped = inferSchedTelem.totalSkipped ?? (inferSchedTelem.throttleSkipCount + inferSchedTelem.concurrencyDropCount);
+
     window.__morpheeDiagnostics = {
       faceConfidence: lastTrackingOutput?.diagnostics?.faceConfidence ?? 0.95,
       poseConfidence: lastTrackingOutput?.diagnostics?.poseConfidence ?? 0.85,
@@ -1387,29 +1461,43 @@ function loop() {
       handPresenceState: inferenceScheduler.globalHandPresence,
       handGatingReason: inferenceScheduler.handGatingReason,
       isHandStale: inferenceScheduler.isHandStale(now),
-      faceCadenceHz: inferenceScheduler.getTelemetry(now).faceCadenceHz,
-      poseCadenceHz: inferenceScheduler.getTelemetry(now).poseCadenceHz,
-      handCadenceHz: inferenceScheduler.getTelemetry(now).handCadenceHz,
+      faceCadenceHz: inferSchedTelem.faceCadenceHz,
+      poseCadenceHz: inferSchedTelem.poseCadenceHz,
+      handCadenceHz: inferSchedTelem.handCadenceHz,
+      inferenceFps: inferSchedTelem.inferenceFps,
+      skipsPerSec: inferSchedTelem.skipsPerSec,
+      totalSkipped,
+      inferenceThrottleTier: inferSchedTelem.inferenceThrottleTier,
       workerStatus: workerManager.status,
       workerDelegate: workerManager.activeDelegate,
       workerLatencyMs: workerManager.telemetry.roundTripMs,
+      workerComputeMs: workerManager.telemetry.workerComputeMs,
+      bitmapCreationMs: workerManager.telemetry.bitmapCreationMs,
+      ipcOverheadMs: workerManager.telemetry.ipcOverheadMs,
       workerDroppedFrames: workerManager.telemetry.droppedFrames,
       trackingLostFrames: lastTrackingOutput?.diagnostics?.lostFramesTotal ?? 0,
       reacquisitionCount: lastTrackingOutput?.diagnostics?.reacquisitionsTotal ?? 0,
       averageJitter: lastTrackingOutput?.diagnostics?.averageJitter ?? 0,
       trackIdSwitches: lastTrackingOutput?.diagnostics?.trackIdSwitches ?? 0,
       avatarIdSwitches: avatarAssignmentManager?.avatarIdSwitches ?? 0,
-      inferenceLatencyMs: totalInferMs,
+      inferenceLatencyMs: activeTotalMs,
       renderFps: schedTelem.actualRenderFps > 0 ? schedTelem.actualRenderFps : (schedTelem.renderFps > 0 ? schedTelem.renderFps : telem.actualFps),
       targetFps: renderScheduler.targetFps,
       rafFrequencyHz: schedTelem.rafFrequencyHz,
       schedulerSkippedFrames: renderScheduler.skippedFrames,
       schedulerRenderedFrames: renderScheduler.renderedFrames,
+      throttleSkipCount: inferSchedTelem.throttleSkipCount,
+      activeTracks: activePersons.length,
       pacingErrorMs: renderGate.pacingErrorMs,
       breakdown: {
-        faceInferMs,
-        poseInferMs,
-        handInferMs,
+        faceInferMs: activeFaceMs,
+        poseInferMs: activePoseMs,
+        handInferMs: activeHandMs,
+        totalInferMs: activeTotalMs,
+        workerComputeMs: workerManager.telemetry.workerComputeMs,
+        roundTripMs: workerManager.telemetry.roundTripMs,
+        bitmapCreationMs: workerManager.telemetry.bitmapCreationMs,
+        ipcOverheadMs: workerManager.telemetry.ipcOverheadMs,
         trackingMs,
         assignmentMs,
         framingMs,

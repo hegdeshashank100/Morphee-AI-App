@@ -95,10 +95,13 @@ export function detectGPU() {
   return info;
 }
 
+let _cachedGpuInfo = null;
+
 /**
- * Write GPU info to the UI elements
+ * Write GPU capability info to the UI elements
  */
 export function populateGPUInfo(gpuInfo) {
+  _cachedGpuInfo = gpuInfo;
   // Sidebar status
   const gpuStatus = document.getElementById('gpuStatus');
   const gpuName = document.getElementById('gpuName');
@@ -108,12 +111,12 @@ export function populateGPUInfo(gpuInfo) {
   if (gpuName) {
     if (gpuInfo.isHardwareAccelerated) {
       gpuName.textContent = 'GPU ACCELERATION (WEBGL2)';
-      gpuDetail.textContent = `${gpuInfo.renderer} (${gpuInfo.delegate || 'GPU'} Delegate)`;
+      gpuDetail.textContent = `${gpuInfo.renderer} · WebGL2 Hardware Available`;
       gpuIcon.textContent = gpuInfo.isNvidia ? '🟢' : '⚡';
       if (gpuStatus && gpuInfo.isNvidia) gpuStatus.classList.add('nvidia');
     } else {
-      gpuName.textContent = 'CPU FALLBACK';
-      gpuDetail.textContent = 'Hardware acceleration unavailable (WASM Delegate)';
+      gpuName.textContent = 'CPU MODE';
+      gpuDetail.textContent = 'Hardware acceleration unavailable (Software WASM)';
       gpuIcon.textContent = '🔴';
     }
   }
@@ -122,7 +125,32 @@ export function populateGPUInfo(gpuInfo) {
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
   set('gpuInfoRenderer', gpuInfo.renderer);
   set('gpuInfoVendor', gpuInfo.vendor);
-  set('gpuInfoWebGL', `${gpuInfo.webglVersion} (${gpuInfo.delegate} Delegate)`);
+  set('gpuInfoWebGL', `${gpuInfo.webglVersion} (Hardware Accelerated)`);
   set('gpuInfoMaxTex', gpuInfo.maxTextureSize ? `${gpuInfo.maxTextureSize}px` : 'N/A');
-  set('gpuInfoCuda', gpuInfo.isHardwareAccelerated ? `${gpuInfo.delegate} Delegate (WebGL2 Accelerated)` : 'Disabled (CPU Fallback)');
+  set('gpuInfoCuda', gpuInfo.isHardwareAccelerated ? `Enabled (${gpuInfo.webglVersion} Accelerated)` : 'Disabled (Software Fallback)');
+}
+
+/**
+ * Updates UI with authoritative MediaPipe inference delegate once initialized
+ * @param {'GPU'|'CPU'} activeDelegate
+ */
+export function updateActiveInferenceDelegate(activeDelegate) {
+  const gpuStatus = document.getElementById('gpuStatus');
+  const gpuName = document.getElementById('gpuName');
+  const gpuDetail = document.getElementById('gpuDetail');
+  const gpuIcon = document.getElementById('gpuIcon');
+
+  if (gpuName && gpuDetail && _cachedGpuInfo) {
+    if (activeDelegate === 'GPU') {
+      gpuName.textContent = 'GPU ACCELERATION (ACTIVE)';
+      gpuDetail.textContent = `${_cachedGpuInfo.renderer} · MediaPipe GPU Delegate`;
+      gpuIcon.textContent = _cachedGpuInfo.isNvidia ? '🟢' : '⚡';
+      if (gpuStatus && _cachedGpuInfo.isNvidia) gpuStatus.classList.add('nvidia');
+    } else {
+      gpuName.textContent = 'CPU INFERENCE (FALLBACK)';
+      gpuDetail.textContent = `${_cachedGpuInfo.renderer} · MediaPipe CPU Delegate`;
+      gpuIcon.textContent = '🟡';
+      if (gpuStatus) gpuStatus.classList.remove('nvidia');
+    }
+  }
 }
