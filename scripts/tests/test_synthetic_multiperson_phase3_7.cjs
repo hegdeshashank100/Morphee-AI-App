@@ -19,9 +19,9 @@ async function runSyntheticBenchmark() {
   console.log('STATUS: PURELY SYNTHETIC SIMULATION (NOT PHYSICAL WEBCAM)');
   console.log('================================================================\n');
 
-  const { PersonTracker } = await import('./src/modules/tracking/personTracker.js');
-  const { AvatarAssignmentManager } = await import('./src/modules/tracking/avatarAssignmentManager.js');
-  const { InferenceScheduler } = await import('./src/modules/core/inferenceScheduler.js');
+  const { PersonTracker } = await import('../../src/modules/tracking/personTracker.js');
+  const { AvatarAssignmentManager } = await import('../../src/modules/tracking/avatarAssignmentManager.js');
+  const { InferenceScheduler } = await import('../../src/modules/core/inferenceScheduler.js');
 
   const avatarPool = [
     { id: 'avatar_b', name: 'Hana (Default)' },
@@ -160,7 +160,8 @@ async function runSyntheticBenchmark() {
     console.log(`  Avatar Switches:      ${avatarSwitches}\n`);
   }
 
-  const outputPath = path.resolve(__dirname, 'phase3_7_synthetic_multiperson_metrics.json');
+  const outputPath = path.resolve(__dirname, '../../reports/phase3/phase3_7_synthetic_multiperson_metrics.json');
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, JSON.stringify({
     benchmarkType: 'SYNTHETIC_SIMULATION',
     date: new Date().toISOString(),

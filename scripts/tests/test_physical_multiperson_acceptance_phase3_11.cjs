@@ -32,8 +32,8 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
-const targetHtml = path.resolve(__dirname, 'dist', 'index.html');
-const outputFile = path.resolve(__dirname, 'phase3_11_physical_multiperson_results.json');
+const targetHtml = path.resolve(__dirname, '../../dist', 'index.html');
+const outputFile = path.resolve(__dirname, '../../reports/phase3', 'phase3_11_physical_multiperson_results.json');
 
 app.whenReady().then(async () => {
   // Grant media permissions
@@ -679,6 +679,7 @@ app.whenReady().then(async () => {
     auditLog
   };
 
+  fs.mkdirSync(path.dirname(outputFile), { recursive: true });
   fs.writeFileSync(outputFile, JSON.stringify(results, null, 2), 'utf8');
   console.log(`[Phase 3.11] Acceptance test results saved to: ${outputFile}`);
 

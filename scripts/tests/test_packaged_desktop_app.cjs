@@ -236,7 +236,8 @@ app.whenReady().then(async () => {
   console.log(`PACKAGED APP VALIDATION: ${results.passed} / ${results.passed + results.failed} PASSED (${results.failed} FAILED)`);
   console.log('======================================================');
 
-  const outPath = path.resolve(__dirname, 'packaged_validation_results.json');
+  const outPath = path.resolve(__dirname, '../../reports/regression/packaged_validation_results.json');
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, JSON.stringify(results, null, 2));
   console.log(`[Packaged Test] Wrote validation report to ${outPath}`);
 

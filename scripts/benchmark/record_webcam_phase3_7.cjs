@@ -280,7 +280,8 @@ app.whenReady().then(async () => {
     samples
   };
 
-  const outputPath = path.resolve(__dirname, 'phase3_7_webcam_metrics.json');
+  const outputPath = path.resolve(__dirname, '../../reports/phase3/phase3_7_webcam_metrics.json');
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, JSON.stringify(outputPayload, null, 2), 'utf-8');
   console.log(`[Phase 3.7] Successfully saved metrics to: ${outputPath}`);
 

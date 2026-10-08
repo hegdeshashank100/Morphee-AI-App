@@ -3,3 +3,15 @@ dist/
 .DS_Store
 release/
 scratch/
+
+# Benchmark and runtime test outputs
+reports/**/*.json
+reports/**/*.log
+reports/**/*.tmp
+
+# Root generated benchmark/telemetry files
+*_metrics.json
+*_results.json
+*_telemetry.json
+pipeline_profile_breakdown.json
+benchmark_results.json

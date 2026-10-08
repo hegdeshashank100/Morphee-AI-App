@@ -14,11 +14,11 @@
  * 10. Long-sequence performance stability (2,000-cycle stress simulation).
  */
 
-import { InferenceScheduler, INFERENCE_PROFILES, HAND_PRESENCE_STATE } from './src/modules/core/inferenceScheduler.js';
-import { PerformanceManager, PERFORMANCE_TIERS } from './src/modules/performance/performanceManager.js';
-import { WorkerManager } from './src/modules/core/workerManager.js';
-import { PersonTracker } from './src/modules/tracking/personTracker.js';
-import { AvatarAssignmentManager } from './src/modules/tracking/avatarAssignmentManager.js';
+import { InferenceScheduler, INFERENCE_PROFILES, HAND_PRESENCE_STATE } from '../../src/modules/core/inferenceScheduler.js';
+import { PerformanceManager, PERFORMANCE_TIERS } from '../../src/modules/performance/performanceManager.js';
+import { WorkerManager } from '../../src/modules/core/workerManager.js';
+import { PersonTracker } from '../../src/modules/tracking/personTracker.js';
+import { AvatarAssignmentManager } from '../../src/modules/tracking/avatarAssignmentManager.js';
 
 let passed = 0;
 let failed = 0;

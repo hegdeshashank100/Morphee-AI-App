@@ -8,7 +8,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
-const exePath = path.resolve(__dirname, 'release', 'win-unpacked', 'Morphee AI.exe');
+const exePath = path.resolve(__dirname, '../../release', 'win-unpacked', 'Morphee AI.exe');
 
 if (!fs.existsSync(exePath)) {
   console.error(`[FAIL] Executable not found at ${exePath}`);

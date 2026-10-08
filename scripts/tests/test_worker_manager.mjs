@@ -12,7 +12,7 @@
  * 8. Clean disposal
  */
 
-import { WorkerManager } from './src/modules/core/workerManager.js';
+import { WorkerManager } from '../../src/modules/core/workerManager.js';
 
 let passed = 0;
 let failed = 0;

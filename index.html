@@ -130,8 +130,8 @@
         <span>TRACKING</span>
         <span id="mBody">0 pose · 0 hands</span>
       </div>
-      <div class="sidebar-stat-row" style="display: none;">
-        <span id="mPose">--</span>
+      <div class="sidebar-stat-row">
+        <span>MODELS</span>
         <span id="mTiming">--</span>
       </div>
     </div>
@@ -212,13 +212,28 @@
       </div>
       <div class="strip-divider">|</div>
       <div class="perf-strip-item">
-        <span class="strip-label">TIER</span>
-        <span class="strip-val tier-tag" id="stripTier">AUTO · HIGH</span>
+        <span class="strip-label">INFER FPS</span>
+        <span class="strip-val" id="stripInferenceFps">-- Hz</span>
       </div>
       <div class="strip-divider">|</div>
       <div class="perf-strip-item">
-        <span class="strip-label">BODY / HANDS</span>
-        <span class="strip-val" id="stripBodyHands">0 pose · cached</span>
+        <span class="strip-label">TRACKING</span>
+        <span class="strip-val" id="stripTracking">-- ms</span>
+      </div>
+      <div class="strip-divider">|</div>
+      <div class="perf-strip-item">
+        <span class="strip-label">AVATAR</span>
+        <span class="strip-val" id="stripAvatar">-- ms</span>
+      </div>
+      <div class="strip-divider">|</div>
+      <div class="perf-strip-item">
+        <span class="strip-label">SKIPPED</span>
+        <span class="strip-val" id="stripSkipped">0</span>
+      </div>
+      <div class="strip-divider">|</div>
+      <div class="perf-strip-item">
+        <span class="strip-label">TRACKS</span>
+        <span class="strip-val" id="stripTracks">0</span>
       </div>
       <div class="strip-divider">|</div>
       <div class="perf-strip-item">
@@ -261,10 +276,21 @@
         </div>
         <div class="diag-col">
           <h3>Latency Breakdown & Bottlenecks</h3>
-          <div class="diag-row"><span>Face Inference</span><span id="dFaceInfer">-- ms</span></div>
-          <div class="diag-row"><span>Pose Inference (Heavy)</span><span id="dPoseInfer">-- ms</span></div>
-          <div class="diag-row"><span>Hand Inference</span><span id="dHandInfer">-- ms</span></div>
+          <div class="diag-row"><span>FACE (FaceLandmarker)</span><span id="dFaceInfer">-- ms</span></div>
+          <div class="diag-row"><span>POSE (PoseLandmarker)</span><span id="dPoseInfer">-- ms</span></div>
+          <div class="diag-row"><span>HANDS (HandLandmarker)</span><span id="dHandInfer">-- ms</span></div>
+          <div class="diag-row"><span>COMPOSITE Sum (F+P+H)</span><span id="dTotalInfer">-- ms</span></div>
+          <div class="diag-row"><span>Worker Compute</span><span id="dWorkerCompute">-- ms</span></div>
+          <div class="diag-row"><span>Worker Round-Trip</span><span id="dRoundTrip">-- ms</span></div>
+          <div class="diag-row"><span>Bitmap Creation</span><span id="dBitmapCreation">-- ms</span></div>
+          <div class="diag-row"><span>IPC / Transfer Overhead</span><span id="dIpcOverhead">-- ms</span></div>
+          <div class="diag-row"><span>Inference Dispatch Rate</span><span id="dInferenceFps">-- Hz</span></div>
+          <div class="diag-row"><span>Adaptive Throttle Tier</span><span id="dThrottleTier">FAST</span></div>
+          <div class="diag-row"><span>Skipped / Sec</span><span id="dSkippedPerSec">0 /s</span></div>
+          <div class="diag-row"><span>Skipped Total</span><span id="dSkippedInference">0</span></div>
+          <div class="diag-row"><span>Active Person Tracks</span><span id="dActiveTracks">0</span></div>
           <div class="diag-row"><span>Tracking & Framing</span><span id="dTrackFrame">-- ms</span></div>
+          <div class="diag-row"><span>Avatar Update Pass</span><span id="dAvatarUpdate">-- ms</span></div>
           <div class="diag-row"><span>Three.js Render Pass</span><span id="dRenderPass">-- ms</span></div>
         </div>
         <div class="diag-col diag-col-expressions">

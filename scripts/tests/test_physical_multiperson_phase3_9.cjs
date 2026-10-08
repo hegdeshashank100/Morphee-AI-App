@@ -26,7 +26,7 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
-const targetHtml = path.resolve(__dirname, 'dist', 'index.html');
+const targetHtml = path.resolve(__dirname, '../../dist', 'index.html');
 
 app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
@@ -749,7 +749,8 @@ app.whenReady().then(async () => {
     rawSamples
   };
 
-  const reportPath = path.resolve(__dirname, 'phase3_9_physical_multiperson_results.json');
+  const reportPath = path.resolve(__dirname, '../../reports/phase3', 'phase3_9_physical_multiperson_results.json');
+  fs.mkdirSync(path.dirname(reportPath), { recursive: true });
   fs.writeFileSync(reportPath, JSON.stringify(reportData, null, 2));
   console.log(`[Phase 3.9] Full results written to: ${reportPath}`);
 

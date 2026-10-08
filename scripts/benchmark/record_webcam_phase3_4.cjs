@@ -203,7 +203,8 @@ app.whenReady().then(async () => {
     samples
   };
 
-  const outputPath = path.join(__dirname, 'phase3_4_webcam_metrics.json');
+  const outputPath = path.resolve(__dirname, '../../reports/phase3/phase3_4_webcam_metrics.json');
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, JSON.stringify(summary, null, 2));
   console.log(`[Webcam Phase 3.4 Test] Summary saved to ${outputPath}`);
   console.log('--- WEBCAM TEST SUMMARY ---');

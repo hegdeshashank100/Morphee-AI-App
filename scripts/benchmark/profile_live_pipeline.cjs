@@ -174,7 +174,8 @@ app.whenReady().then(async () => {
     samples
   };
 
-  const outFile = path.resolve(__dirname, 'pipeline_profile_breakdown.json');
+  const outFile = path.resolve(__dirname, '../../reports/performance/pipeline_profile_breakdown.json');
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, JSON.stringify(analysis, null, 2));
 
   console.log('\n======================================================');

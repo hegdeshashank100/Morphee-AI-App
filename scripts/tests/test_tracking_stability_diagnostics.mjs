@@ -12,8 +12,8 @@
  * 8. Track coasting and expiration boundaries.
  */
 
-import { PersonTracker } from './src/modules/tracking/personTracker.js';
-import { AvatarAssignmentManager, ASSIGNMENT_STATE } from './src/modules/tracking/avatarAssignmentManager.js';
+import { PersonTracker } from '../../src/modules/tracking/personTracker.js';
+import { AvatarAssignmentManager, ASSIGNMENT_STATE } from '../../src/modules/tracking/avatarAssignmentManager.js';
 
 function makeFace(cx, cy, radius = 0.08) {
   const lms = [];

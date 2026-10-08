@@ -206,10 +206,9 @@ app.whenReady().then(async () => {
   console.log(`STRICT OFFLINE AUDIT: ${results.passed} / ${results.passed + results.failed} PASSED (${results.failed} FAILED)`);
   console.log('======================================================');
 
-  fs.writeFileSync(
-    path.resolve(__dirname, 'offline_validation_results.json'),
-    JSON.stringify(results, null, 2)
-  );
+  const outPath = path.resolve(__dirname, '../../reports/regression/offline_validation_results.json');
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, JSON.stringify(results, null, 2));
 
   app.exit(results.failed === 0 ? 0 : 1);
 });

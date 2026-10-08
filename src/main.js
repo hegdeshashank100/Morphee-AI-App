@@ -1332,9 +1332,22 @@ function loop() {
   const currentRenderFps = schedTelem.actualRenderFps > 0 ? schedTelem.actualRenderFps : (schedTelem.renderFps > 0 ? schedTelem.renderFps : instFps);
   const effectiveFps = currentRenderFps;
 
+  // Authoritative per-frame worker inference latency:
+  // - workerComputeMs: Time actually spent executing inference inside the Worker for the current frame
+  // - roundTripMs: Main thread dispatch -> Worker processing -> result received by main thread
+  // In fallback / synchronous mode: Time spent running the active scheduled models on this frame
+  const workerComputeMs = workerManager.telemetry.workerComputeMs;
+  const roundTripMs = workerManager.telemetry.roundTripMs;
+  const actualInferMs = workerManager.status === 'READY'
+    ? (workerComputeMs > 0 ? workerComputeMs : (roundTripMs > 0 ? roundTripMs : faceInferMs))
+    : ((schedule.face ? faceInferMs : 0) + (schedule.pose ? poseInferMs : 0) + (schedule.hands ? handInferMs : 0));
+
   performanceManager.recordMetrics({
     fps: effectiveFps,
     frameTimeMs: dtFrame,
+    workerComputeMs,
+    roundTripMs,
+    inferMs: actualInferMs,
     faceInferMs,
     poseInferMs,
     handInferMs,
@@ -1349,12 +1362,11 @@ function loop() {
 
   // Update performance telemetry in UI (throttled to ~10Hz to prevent DOM layout thrashing)
   const telem = performanceManager.getTelemetry();
-  const totalInferMs = faceInferMs + poseInferMs + handInferMs;
   const shouldUpdateDOM = (now - lastTelemetryUpdateMs >= 100);
 
   if (shouldUpdateDOM) {
     lastTelemetryUpdateMs = now;
-    mInfer.textContent = totalInferMs.toFixed(1) + ' ms';
+    mInfer.textContent = `${actualInferMs.toFixed(1)} ms`;
     const displayFps = schedTelem.actualRenderFps > 0 ? schedTelem.actualRenderFps : (schedTelem.renderFps > 0 ? schedTelem.renderFps : telem.actualFps);
     fpsPill.textContent = `${displayFps.toFixed(1)} FPS`;
     if (mRenderFps) mRenderFps.textContent = displayFps.toFixed(0);
@@ -1367,7 +1379,10 @@ function loop() {
     // Update Performance Status Strip — truthfully distinguish Target FPS and Actual Render FPS
     if (stripRenderFps) stripRenderFps.textContent = `${displayFps.toFixed(1)} FPS`;
     if (stripFrameTime) stripFrameTime.textContent = `${telem.frameTimeMs.toFixed(1)} ms`;
-    if (stripInference) stripInference.textContent = `${totalInferMs.toFixed(1)} ms`;
+    if (stripInference) {
+      stripInference.textContent = `${actualInferMs.toFixed(1)} ms`;
+      stripInference.title = `Worker Compute: ${workerComputeMs.toFixed(1)} ms | Round-Trip: ${roundTripMs.toFixed(1)} ms | Round-Robin models: F:${Math.round(telem.faceInferMs)} P:${Math.round(telem.poseInferMs)} H:${Math.round(telem.handInferMs)}`;
+    }
     if (stripInferenceFps) stripInferenceFps.textContent = `${inferSchedTelem.inferenceFps} Hz`;
     if (stripTracking) stripTracking.textContent = `${(trackingMs + framingMs).toFixed(1)} ms`;
     if (stripAvatar) stripAvatar.textContent = `${avatarUpdateMs.toFixed(1)} ms`;
@@ -1414,12 +1429,12 @@ function loop() {
       const activeHandMs = workerManager.status === 'READY'
         ? (workerManager.telemetry.lastHandInferMs || workerManager.telemetry.handInferMs)
         : (bodyTracker.lastHandInferMs || handInferMs);
-      const activeTotalMs = activeFaceMs + activePoseMs + activeHandMs;
+      const compositeModelSumMs = activeFaceMs + activePoseMs + activeHandMs;
 
       if (dFaceInfer) dFaceInfer.textContent = `${activeFaceMs.toFixed(1)} ms`;
       if (dPoseInfer) dPoseInfer.textContent = `${activePoseMs.toFixed(1)} ms`;
       if (dHandInfer) dHandInfer.textContent = `${activeHandMs.toFixed(1)} ms`;
-      if (dTotalInfer) dTotalInfer.textContent = `${activeTotalMs.toFixed(1)} ms`;
+      if (dTotalInfer) dTotalInfer.textContent = `${compositeModelSumMs.toFixed(1)} ms (composite)`;
       if (dWorkerCompute) dWorkerCompute.textContent = `${workerManager.telemetry.workerComputeMs.toFixed(1)} ms`;
       if (dRoundTrip) dRoundTrip.textContent = `${workerManager.telemetry.roundTripMs.toFixed(1)} ms`;
       if (dBitmapCreation) dBitmapCreation.textContent = `${workerManager.telemetry.bitmapCreationMs.toFixed(1)} ms`;
@@ -1446,7 +1461,7 @@ function loop() {
     const activeHandMs = workerManager.status === 'READY'
       ? (workerManager.telemetry.lastHandInferMs || workerManager.telemetry.handInferMs)
       : (bodyTracker.lastHandInferMs || handInferMs);
-    const activeTotalMs = activeFaceMs + activePoseMs + activeHandMs;
+    const compositeModelSumMs = activeFaceMs + activePoseMs + activeHandMs;
     const inferSchedTelem = inferenceScheduler.getTelemetry(now);
     const totalSkipped = inferSchedTelem.totalSkipped ?? (inferSchedTelem.throttleSkipCount + inferSchedTelem.concurrencyDropCount);
 
@@ -1472,6 +1487,7 @@ function loop() {
       workerDelegate: workerManager.activeDelegate,
       workerLatencyMs: workerManager.telemetry.roundTripMs,
       workerComputeMs: workerManager.telemetry.workerComputeMs,
+      compositeModelSumMs,
       bitmapCreationMs: workerManager.telemetry.bitmapCreationMs,
       ipcOverheadMs: workerManager.telemetry.ipcOverheadMs,
       workerDroppedFrames: workerManager.telemetry.droppedFrames,
@@ -1480,7 +1496,7 @@ function loop() {
       averageJitter: lastTrackingOutput?.diagnostics?.averageJitter ?? 0,
       trackIdSwitches: lastTrackingOutput?.diagnostics?.trackIdSwitches ?? 0,
       avatarIdSwitches: avatarAssignmentManager?.avatarIdSwitches ?? 0,
-      inferenceLatencyMs: activeTotalMs,
+      inferenceLatencyMs: actualInferMs,
       renderFps: schedTelem.actualRenderFps > 0 ? schedTelem.actualRenderFps : (schedTelem.renderFps > 0 ? schedTelem.renderFps : telem.actualFps),
       targetFps: renderScheduler.targetFps,
       rafFrequencyHz: schedTelem.rafFrequencyHz,
@@ -1493,7 +1509,8 @@ function loop() {
         faceInferMs: activeFaceMs,
         poseInferMs: activePoseMs,
         handInferMs: activeHandMs,
-        totalInferMs: activeTotalMs,
+        totalInferMs: compositeModelSumMs,
+        compositeSumMs: compositeModelSumMs,
         workerComputeMs: workerManager.telemetry.workerComputeMs,
         roundTripMs: workerManager.telemetry.roundTripMs,
         bitmapCreationMs: workerManager.telemetry.bitmapCreationMs,

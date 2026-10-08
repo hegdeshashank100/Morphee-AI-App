@@ -15,7 +15,7 @@
  * 11. Clean disposal & shutdown verification
  */
 
-import { WorkerManager } from './src/modules/core/workerManager.js';
+import { WorkerManager } from '../../src/modules/core/workerManager.js';
 
 let passed = 0;
 let failed = 0;

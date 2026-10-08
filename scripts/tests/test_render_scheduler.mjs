@@ -1,4 +1,4 @@
-import { RenderScheduler, VALID_TARGET_FPS } from './src/modules/core/renderScheduler.js';
+import { RenderScheduler, VALID_TARGET_FPS } from '../../src/modules/core/renderScheduler.js';
 
 let passed = 0;
 let failed = 0;

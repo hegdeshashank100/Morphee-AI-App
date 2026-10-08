@@ -16,9 +16,9 @@
  * 12. 1,000-Frame Seeded Stress Test with full quantitative metrics.
  */
 
-import { PersonTracker } from './src/modules/tracking/personTracker.js';
-import { AvatarAssignmentManager, ASSIGNMENT_STATE } from './src/modules/tracking/avatarAssignmentManager.js';
-import { WorkerManager } from './src/modules/core/workerManager.js';
+import { PersonTracker } from '../../src/modules/tracking/personTracker.js';
+import { AvatarAssignmentManager, ASSIGNMENT_STATE } from '../../src/modules/tracking/avatarAssignmentManager.js';
+import { WorkerManager } from '../../src/modules/core/workerManager.js';
 
 let passed = 0;
 let failed = 0;

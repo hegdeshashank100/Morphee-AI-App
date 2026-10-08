@@ -9,8 +9,8 @@
  * 5. Recovering from inference worker failure & restart rate-limiting.
  */
 
-const { WorkerManager } = require('./src/modules/core/workerManager.js');
-const { SettingsManager } = require('./src/modules/core/settingsManager.js');
+const { WorkerManager } = require('../../src/modules/core/workerManager.js');
+const { SettingsManager } = require('../../src/modules/core/settingsManager.js');
 
 let passed = 0;
 let failed = 0;

@@ -36,7 +36,8 @@ app.whenReady().then(() => {
       if (results) {
         clearInterval(checkInterval);
         console.log('[Benchmark Runner] Benchmark completed successfully!');
-        const outPath = path.resolve(__dirname, 'benchmark_results.json');
+        const outPath = path.resolve(__dirname, '../../reports/performance/benchmark_results.json');
+        fs.mkdirSync(path.dirname(outPath), { recursive: true });
         fs.writeFileSync(outPath, JSON.stringify(results, null, 2));
         console.log(`[Benchmark Runner] Wrote results to ${outPath}`);
         console.log(JSON.stringify(results, null, 2));

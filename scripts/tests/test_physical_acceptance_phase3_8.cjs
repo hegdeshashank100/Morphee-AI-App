@@ -408,7 +408,8 @@ app.whenReady().then(async () => {
     }
   };
 
-  const outputPath = path.resolve(__dirname, 'phase3_8_physical_acceptance_metrics.json');
+  const outputPath = path.resolve(__dirname, '../../reports/phase3/phase3_8_physical_acceptance_metrics.json');
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, JSON.stringify(reportPayload, null, 2), 'utf-8');
   console.log(`[Phase 3.8] Acceptance metrics saved to: ${outputPath}`);
 

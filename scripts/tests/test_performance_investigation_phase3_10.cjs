@@ -192,7 +192,8 @@ app.whenReady().then(async () => {
     window.__morpheeSettings.set('performanceProfile', 'AUTO');
   `);
 
-  const outPath = path.resolve(__dirname, 'phase3_10_performance_telemetry.json');
+  const outPath = path.resolve(__dirname, '../../reports/phase3/phase3_10_performance_telemetry.json');
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, JSON.stringify(results, null, 2));
   console.log(`\n[Phase 3.10] Telemetry saved to: ${outPath}`);
 

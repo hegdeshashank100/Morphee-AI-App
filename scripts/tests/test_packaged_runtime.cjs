@@ -18,7 +18,7 @@ app.whenReady().then(() => {
     }
   });
 
-  const distHtml = path.join(__dirname, 'dist', 'index.html');
+  const distHtml = path.join(__dirname, '../../dist', 'index.html');
   console.log(`[Packaged Runtime Test] Loading ${distHtml}...`);
 
   win.webContents.on('console-message', (event, level, message) => {

@@ -27,17 +27,17 @@ export const PERFORMANCE_TIERS = {
 export const TIER_CONFIG = {
   [PERFORMANCE_TIERS.ULTRA]: {
     faceCadence: 1,       // Every frame (1:1)
-    poseCadence: 1,       // Every frame (1:1)
-    handCadence: 1,       // Every frame (1:1)
-    pixelRatioMax: 2.0,
-    springBoneSubsteps: 2,
-    description: 'Full unconstrained fidelity'
+    poseCadence: 2,       // Interleaved: Pose on even frames
+    handCadence: 2,       // Interleaved: Hands on odd frames
+    pixelRatioMax: 1.5,   // High fidelity for solo path; clamped to 1.0-1.15 under multi-person
+    springBoneSubsteps: 1,// Clamped from 2 to prevent doubling CPU physics time
+    description: 'Full fidelity with single-person fast path'
   },
   [PERFORMANCE_TIERS.HIGH]: {
     faceCadence: 1,       // Every frame (1:1)
-    poseCadence: 1,       // Every frame (1:1)
-    handCadence: 1,       // Every frame (1:1)
-    pixelRatioMax: 1.5,
+    poseCadence: 2,       // Interleaved: Pose on even frames
+    handCadence: 2,       // Interleaved: Hands on odd frames
+    pixelRatioMax: 1.25,
     springBoneSubsteps: 1,
     description: 'High fidelity with standard sample count'
   },
@@ -45,7 +45,7 @@ export const TIER_CONFIG = {
     faceCadence: 1,       // Every frame (1:1 - face anchor prioritized)
     poseCadence: 2,       // Alternating frames (even)
     handCadence: 2,       // Alternating frames (odd)
-    pixelRatioMax: 1.25,
+    pixelRatioMax: 1.0,
     springBoneSubsteps: 1,
     description: 'Balanced: Staggered pose & hand inference'
   },
@@ -106,6 +106,9 @@ export class PerformanceManager {
     // Fast circular sample buffers for metrics (zero per-frame allocations)
     this._fpsHistory = new FastRing(this.mediumWindowSize);
     this._frameTimeHistory = new FastRing(this.mediumWindowSize);
+    this._workerComputeHistory = new FastRing(this.shortWindowSize);
+    this._roundTripHistory = new FastRing(this.shortWindowSize);
+    this._inferTimeHistory = new FastRing(this.shortWindowSize);
     this._faceTimeHistory = new FastRing(this.shortWindowSize);
     this._poseTimeHistory = new FastRing(this.shortWindowSize);
     this._handTimeHistory = new FastRing(this.shortWindowSize);
@@ -129,6 +132,9 @@ export class PerformanceManager {
     this.metrics = {
       fps: this.targetFps,
       frameTimeMs: 1000 / this.targetFps,
+      workerComputeMs: 0,
+      roundTripMs: 0,
+      inferMs: 0,
       faceInferMs: 0,
       poseInferMs: 0,
       handInferMs: 0,
@@ -209,8 +215,15 @@ export class PerformanceManager {
    */
   getEffectivePixelRatio() {
     const baseConfig = TIER_CONFIG[this.currentTier] || TIER_CONFIG[PERFORMANCE_TIERS.HIGH];
-    const tierMax = baseConfig.pixelRatioMax;
-    return Math.min(this.userPixelRatio ?? 2.0, tierMax);
+    let tierMax = baseConfig.pixelRatioMax;
+    // Multi-person rendering fill-rate protection:
+    // With 2+ active people/avatars, clamp pixel ratio to 1.0 to preserve 60 FPS rendering
+    if (this.metrics.activePeople >= 3 || this.metrics.activeAvatars >= 3) {
+      tierMax = Math.min(tierMax, 1.0);
+    } else if (this.metrics.activePeople >= 2 || this.metrics.activeAvatars >= 2) {
+      tierMax = Math.min(tierMax, 1.15);
+    }
+    return Math.min(this.userPixelRatio ?? 1.5, tierMax);
   }
 
   /**
@@ -257,6 +270,9 @@ export class PerformanceManager {
     // Store raw samples using O(1) circular buffers
     if (typeof sample.fps === 'number' && sample.fps > 0) this._fpsHistory.push(sample.fps);
     if (typeof sample.frameTimeMs === 'number' && sample.frameTimeMs > 0) this._frameTimeHistory.push(sample.frameTimeMs);
+    if (typeof sample.workerComputeMs === 'number' && sample.workerComputeMs > 0) this._workerComputeHistory.push(sample.workerComputeMs);
+    if (typeof sample.roundTripMs === 'number' && sample.roundTripMs > 0) this._roundTripHistory.push(sample.roundTripMs);
+    if (typeof sample.inferMs === 'number' && sample.inferMs > 0) this._inferTimeHistory.push(sample.inferMs);
     if (typeof sample.faceInferMs === 'number') this._faceTimeHistory.push(sample.faceInferMs);
     if (typeof sample.poseInferMs === 'number') this._poseTimeHistory.push(sample.poseInferMs);
     if (typeof sample.handInferMs === 'number') this._handTimeHistory.push(sample.handInferMs);
@@ -268,6 +284,11 @@ export class PerformanceManager {
     // Compute rolling averages
     this.metrics.fps = this._fpsHistory.mean();
     this.metrics.frameTimeMs = this._frameTimeHistory.mean();
+    this.metrics.workerComputeMs = this._workerComputeHistory.length > 0 ? this._workerComputeHistory.mean() : 0;
+    this.metrics.roundTripMs = this._roundTripHistory.length > 0 ? this._roundTripHistory.mean() : 0;
+    this.metrics.inferMs = this._inferTimeHistory.length > 0
+      ? this._inferTimeHistory.mean()
+      : (this.metrics.workerComputeMs > 0 ? this.metrics.workerComputeMs : 0);
     this.metrics.faceInferMs = this._faceTimeHistory.mean();
     this.metrics.poseInferMs = this._poseTimeHistory.mean();
     this.metrics.handInferMs = this._handTimeHistory.mean();
@@ -295,6 +316,7 @@ export class PerformanceManager {
 
   /**
    * Evaluates hysteresis counters and performs tier transitions.
+   * Workload-aware adaptation: enforces multi-person caps and monitors frame time & inference.
    * @private
    */
   _evaluateAdaptiveTier(now) {
@@ -304,22 +326,65 @@ export class PerformanceManager {
     // Cooldown check: prevent transitions within minCooldownMs
     if (now - this._lastTierChangeMs < this.minCooldownMs) return;
 
-    // Single-Person Fast Path: If 1 person and FPS >= 24, maintain HIGH
-    if (this.metrics.activePeople <= 1 && this.metrics.fps >= 24) {
-      if (this.currentTier !== PERFORMANCE_TIERS.HIGH && this.currentTier !== PERFORMANCE_TIERS.ULTRA) {
-        this._setTier(PERFORMANCE_TIERS.HIGH, 'Single-person fast path healthy');
+    const currentFps = this.metrics.fps;
+    const frameTimeMs = this.metrics.frameTimeMs;
+    // Authoritative per-frame worker workload metric:
+    // Evaluates actual worker compute time for the dispatched transaction.
+    // In fallback or simulated modes, falls back to per-frame inferMs or active model compute.
+    const activeInferMs = this.metrics.workerComputeMs > 0
+      ? this.metrics.workerComputeMs
+      : (this.metrics.inferMs > 0 ? this.metrics.inferMs : (this.metrics.faceInferMs + this.metrics.poseInferMs + this.metrics.handInferMs));
+    const activePeople = this.metrics.activePeople;
+
+    // 1. Multi-Person Tier Caps:
+    // 3+ people: Cap at MEDIUM (never allow HIGH or ULTRA to overburden GPU fill-rate)
+    // 2 people: Cap at HIGH (never allow ULTRA)
+    // 1 person: Can reach HIGH or ULTRA if hardware permits
+    let maxAllowedTier = PERFORMANCE_TIERS.ULTRA;
+    if (activePeople >= 3) {
+      maxAllowedTier = PERFORMANCE_TIERS.MEDIUM;
+    } else if (activePeople >= 2) {
+      maxAllowedTier = PERFORMANCE_TIERS.HIGH;
+    }
+
+    const tierOrder = [
+      PERFORMANCE_TIERS.ULTRA,
+      PERFORMANCE_TIERS.HIGH,
+      PERFORMANCE_TIERS.MEDIUM,
+      PERFORMANCE_TIERS.LOW
+    ];
+
+    const currentTierIdx = tierOrder.indexOf(this.currentTier);
+    const maxTierIdx = tierOrder.indexOf(maxAllowedTier);
+
+    // If current tier violates the multi-person ceiling, downgrade immediately!
+    if (currentTierIdx < maxTierIdx) {
+      this._setTier(maxAllowedTier, `Workload cap (${activePeople} people in scene)`, now);
+      this._degradeCounter = 0;
+      this._recoveryCounter = 0;
+      return;
+    }
+
+    // Single-Person Fast Path: If 1 person and FPS >= 54 and frameTime <= 9.0ms and active worker compute <= 45ms, maintain HIGH or ULTRA
+    if (activePeople <= 1 && currentFps >= 54 && frameTimeMs <= 9.0 && activeInferMs <= 45.0) {
+      if (this.currentTier === PERFORMANCE_TIERS.LOW || this.currentTier === PERFORMANCE_TIERS.MEDIUM) {
+        this._setTier(PERFORMANCE_TIERS.HIGH, 'Single-person fast path healthy', now);
       }
       this._degradeCounter = 0;
       this._recoveryCounter = 0;
       return;
     }
 
-    const currentFps = this.metrics.fps;
-    const degradeThreshold = Math.min(20, this.targetFps * 0.40); // Only degrade below 20 FPS
-    const recoveryThreshold = Math.min(32, this.targetFps * 0.60); // Recover when >= 32 FPS
+    // Dynamic thresholds based on target FPS (e.g. 60 FPS target):
+    // Degrade if: FPS < 50 OR frameTimeMs > 11.5ms OR active worker workload > 75ms
+    const degradeThresholdFps = Math.max(24, this.targetFps * 0.83); // ~50 FPS for 60 target
+    const isOverloaded = currentFps < degradeThresholdFps || frameTimeMs > 11.5 || activeInferMs > 75.0;
 
-    // Overload check (sustained for degradeHoldFrames)
-    if (currentFps < degradeThreshold) {
+    // Recovery (upgrade) conditions: FPS >= 54 AND frameTimeMs <= 9.0ms AND active worker workload <= 50ms
+    const recoveryThresholdFps = Math.max(30, this.targetFps * 0.90); // ~54 FPS for 60 target
+    const isRecovered = currentFps >= recoveryThresholdFps && frameTimeMs <= 9.0 && activeInferMs <= 50.0;
+
+    if (isOverloaded) {
       this._degradeCounter++;
       this._recoveryCounter = 0;
 
@@ -327,14 +392,17 @@ export class PerformanceManager {
         this._stepDownTier(now);
         this._degradeCounter = 0;
       }
-    }
-    // Recovery check (sustained for recoveryHoldFrames)
-    else if (currentFps >= recoveryThreshold) {
-      this._recoveryCounter++;
-      this._degradeCounter = 0;
+    } else if (isRecovered) {
+      // Only step up if we are below maxAllowedTier
+      if (currentTierIdx > maxTierIdx) {
+        this._recoveryCounter++;
+        this._degradeCounter = 0;
 
-      if (this._recoveryCounter >= this.recoveryHoldFrames) {
-        this._stepUpTier(now);
+        if (this._recoveryCounter >= this.recoveryHoldFrames) {
+          this._stepUpTier(now);
+          this._recoveryCounter = 0;
+        }
+      } else {
         this._recoveryCounter = 0;
       }
     } else {
@@ -471,7 +539,12 @@ export class PerformanceManager {
 
     // Case 4: Full tracking (Face + Pose + Hands)
     if (this.currentTier === PERFORMANCE_TIERS.ULTRA) {
-      return { face: true, pose: true, hands: true };
+      // Face on every frame; strictly interleave Pose and Hands to prevent simultaneous compute spike
+      return {
+        face: true,
+        pose: (idx % 2 === 0),
+        hands: (idx % 2 === 1)
+      };
     }
 
     // In HIGH / MEDIUM: 4-frame interleaved round-robin:
@@ -507,6 +580,9 @@ export class PerformanceManager {
       targetFps: this.targetFps,
       actualFps: Math.round(this.metrics.fps),
       frameTimeMs: Number(this.metrics.frameTimeMs.toFixed(1)),
+      inferMs: Number(this.metrics.inferMs.toFixed(1)),
+      workerComputeMs: Number(this.metrics.workerComputeMs.toFixed(1)),
+      roundTripMs: Number(this.metrics.roundTripMs.toFixed(1)),
       faceInferMs: Number(this.metrics.faceInferMs.toFixed(1)),
       poseInferMs: Number(this.metrics.poseInferMs.toFixed(1)),
       handInferMs: Number(this.metrics.handInferMs.toFixed(1)),

@@ -1,4 +1,4 @@
-import { InferenceScheduler, HAND_PRESENCE_STATE } from './src/modules/core/inferenceScheduler.js';
+import { InferenceScheduler, HAND_PRESENCE_STATE } from '../../src/modules/core/inferenceScheduler.js';
 
 let passed = 0;
 let failed = 0;

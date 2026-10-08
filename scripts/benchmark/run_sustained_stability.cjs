@@ -16,7 +16,7 @@ const durationSec = parseInt(getArg('--duration', '60'), 10);
 const targetFps = parseInt(getArg('--fps', '60'), 10);
 const people = parseInt(getArg('--people', '4'), 10);
 const isLiveWebcam = hasFlag('--liveWebcam');
-const outFile = getArg('--outFile', path.resolve(__dirname, `sustained_${scenario.toLowerCase()}_results.json`));
+const outFile = getArg('--outFile', path.resolve(__dirname, '../../reports/performance', `sustained_${scenario.toLowerCase()}_results.json`));
 
 app.commandLine.appendSwitch('force_high_performance_gpu');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -75,6 +75,7 @@ app.whenReady().then(() => {
         console.log(`Status: ${results.status}`);
         console.log(`======================================================\n`);
 
+        fs.mkdirSync(path.dirname(outFile), { recursive: true });
         fs.writeFileSync(outFile, JSON.stringify(results, null, 2));
         console.log(`[Sustained Runner] Results saved to ${outFile}`);
         app.exit(results.status === 'PASS' ? 0 : 1);

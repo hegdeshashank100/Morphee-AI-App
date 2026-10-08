@@ -11,12 +11,12 @@
  * 7. Invariant preservation: Hungarian matching, TrackID continuity, and unique avatar leases.
  */
 
-import { SettingsManager, DEFAULT_SETTINGS, TRACKING_MODES } from './src/modules/core/settingsManager.js';
-import { WorkerManager } from './src/modules/core/workerManager.js';
-import { PersonTracker } from './src/modules/tracking/personTracker.js';
-import { AvatarAssignmentManager } from './src/modules/tracking/avatarAssignmentManager.js';
-import { RenderScheduler } from './src/modules/core/renderScheduler.js';
-import { InferenceScheduler } from './src/modules/core/inferenceScheduler.js';
+import { SettingsManager, DEFAULT_SETTINGS, TRACKING_MODES } from '../../src/modules/core/settingsManager.js';
+import { WorkerManager } from '../../src/modules/core/workerManager.js';
+import { PersonTracker } from '../../src/modules/tracking/personTracker.js';
+import { AvatarAssignmentManager } from '../../src/modules/tracking/avatarAssignmentManager.js';
+import { RenderScheduler } from '../../src/modules/core/renderScheduler.js';
+import { InferenceScheduler } from '../../src/modules/core/inferenceScheduler.js';
 
 let passed = 0;
 let failed = 0;

@@ -106,6 +106,12 @@ export class InferenceScheduler {
     this._lastAdaptationMs = 0;
     this._adaptationCooldownMs = 1200; // Anti-oscillation hysteresis hold (ms)
 
+    // Inference-time-based adaptive throttling (Part 2)
+    this._inferenceThrottleTier = 'FAST';  // 'FAST' | 'MODERATE' | 'HEAVY' | 'CRITICAL'
+    this._inferenceSkipCounter = 0;  // Frames skipped due to inference throttling
+    this._inferenceMinIntervalMs = 0; // Dynamic floor: minimum ms between inference dispatches
+    this._lastInferenceDispatchMs = 0;
+
     // Execution tracking timestamps (performance.now monotonic clock)
     this._lastFaceTime = 0;
     this._lastPoseTime = 0;
@@ -133,15 +139,21 @@ export class InferenceScheduler {
     this._skippedHandCount = 0;
     this._staleHandRejectionCount = 0;
     this._concurrencyDropCount = 0;
+    this._throttleSkipCount = 0;  // Frames skipped due to adaptive inference throttle
+    this._secThrottleSkips = 0;
+    this._secConcurrencyDrops = 0;
+    this._skipsPerSec = 0;
 
     // Rate calculations (rolling 1-second buckets)
     this._lastRateCalcTime = 0;
     this._faceRate = 0;
     this._poseRate = 0;
     this._handRate = 0;
+    this._inferenceRate = 0; // Overall inference dispatches per second
     this._secFaceCalls = 0;
     this._secPoseCalls = 0;
     this._secHandCalls = 0;
+    this._secInferenceDispatches = 0;
 
     // Cycle index for frame-to-frame interleaving
     this._cycleIndex = 0;
@@ -256,9 +268,67 @@ export class InferenceScheduler {
       this._droppedFramesRatio = (this._droppedFramesRatio * (1 - dropAlpha)) + (droppedFramesRatio * dropAlpha);
     }
 
+    // Inference-time-based adaptive throttling (Part 2)
+    this._updateInferenceThrottle(now);
+
     if (this.profile === INFERENCE_PROFILES.AUTO) {
       this._evaluateAutoAdaptation(now);
     }
+  }
+
+  /**
+   * Adaptive inference throttling based on measured inference latency.
+   * Determines minimum interval between inference dispatches to prevent
+   * rendering stalls when inference is slow.
+   * @private
+   */
+  _updateInferenceThrottle(now) {
+    const lat = this._measuredWorkerLatencyMs;
+
+    if (lat < 25) {
+      // Fast hardware: allow high inference rate (up to ~40 Hz)
+      this._inferenceThrottleTier = 'FAST';
+      this._inferenceMinIntervalMs = 0;
+    } else if (lat < 60) {
+      // Moderate: target ~20-25 inference FPS
+      this._inferenceThrottleTier = 'MODERATE';
+      this._inferenceMinIntervalMs = Math.max(33.3, lat * 1.1);
+    } else if (lat < 100) {
+      // Heavy: target ~12-15 inference FPS, prioritize render smoothness
+      this._inferenceThrottleTier = 'HEAVY';
+      this._inferenceMinIntervalMs = Math.max(66.6, lat * 1.2);
+    } else {
+      // Critical (>100ms): aggressively skip, target ~8-10 inference FPS
+      this._inferenceThrottleTier = 'CRITICAL';
+      this._inferenceMinIntervalMs = Math.max(100, lat * 1.3);
+    }
+  }
+
+  /**
+   * Checks if inference dispatch should be throttled based on adaptive scheduling.
+   * Call this BEFORE dispatching inference. Returns true if dispatch is allowed.
+   * @param {number} now - Current timestamp
+   * @returns {boolean}
+   */
+  shouldDispatchInference(now = performance.now()) {
+    if (this._inferenceMinIntervalMs <= 0) return true;
+    if (this._lastInferenceDispatchMs === 0) return true;
+    const elapsed = now - this._lastInferenceDispatchMs;
+    if (elapsed >= this._inferenceMinIntervalMs - 2.0) {
+      return true;
+    }
+    this._throttleSkipCount++;
+    this._secThrottleSkips++;
+    return false;
+  }
+
+  /**
+   * Records that an inference dispatch occurred.
+   * @param {number} now
+   */
+  recordInferenceDispatch(now = performance.now()) {
+    this._lastInferenceDispatchMs = now;
+    this._secInferenceDispatches++;
   }
 
   /**
@@ -351,6 +421,12 @@ export class InferenceScheduler {
     this._cycleIndex = 0;
     this._lastAdaptationMs = 0;
     this._stressFactor = 1.0;
+    this._inferenceThrottleTier = 'FAST';
+    this._inferenceMinIntervalMs = 0;
+    this._lastInferenceDispatchMs = 0;
+    this._secThrottleSkips = 0;
+    this._secConcurrencyDrops = 0;
+    this._skipsPerSec = 0;
     if (this.profile === INFERENCE_PROFILES.AUTO) {
       this._applyStressToCadences(1.0);
     }
@@ -390,7 +466,8 @@ export class InferenceScheduler {
     }
 
     for (const person of trackedPersons) {
-      if (person.state === 'TERMINATED') continue;
+      // Ignore terminated or coasting/occluded tracks (coasting tracks must not force heavy hand inference)
+      if (person.state === 'TERMINATED' || person.state === 'COASTING') continue;
 
       let trackPresence = this._trackHandPresence.get(person.trackId);
       if (!trackPresence) {
@@ -507,6 +584,7 @@ export class InferenceScheduler {
     // Concurrency guard: drop frame if previous synchronous inference is still active
     if (this._isBusy) {
       this._concurrencyDropCount++;
+      this._secConcurrencyDrops++;
       return {
         face: false,
         pose: false,
@@ -555,13 +633,12 @@ export class InferenceScheduler {
     if (handStarved) dueHands = true;
 
     // 5. Staggered Interleaving Policy:
-    // To prevent multi-model compute spikes, when Face + Pose + Hands are all due:
-    // Heavy models (Pose and Hands) are interleaved so Face + Pose + Hands NEVER all execute in the exact same frame!
+    // Heavy models (Pose and Hands) MUST NEVER both run in the exact same frame!
     let runFace = dueFace;
     let runPose = duePose;
     let runHands = dueHands;
 
-    if (runFace && runPose && runHands) {
+    if (runPose && runHands) {
       if (handStarved && !poseStarved) {
         runPose = false;
       } else if (poseStarved && !handStarved) {
@@ -677,9 +754,14 @@ export class InferenceScheduler {
       this._faceRate = Number((this._secFaceCalls / dtSec).toFixed(1));
       this._poseRate = Number((this._secPoseCalls / dtSec).toFixed(1));
       this._handRate = Number((this._secHandCalls / dtSec).toFixed(1));
+      this._inferenceRate = Number((this._secInferenceDispatches / dtSec).toFixed(1));
+      this._skipsPerSec = Math.round((this._secThrottleSkips + this._secConcurrencyDrops) / dtSec);
       this._secFaceCalls = 0;
       this._secPoseCalls = 0;
       this._secHandCalls = 0;
+      this._secInferenceDispatches = 0;
+      this._secThrottleSkips = 0;
+      this._secConcurrencyDrops = 0;
       this._lastRateCalcTime = now;
     }
 
@@ -695,6 +777,11 @@ export class InferenceScheduler {
       faceCadenceHz: this._faceRate,
       poseCadenceHz: this._poseRate,
       handCadenceHz: this._handRate,
+      inferenceFps: this._inferenceRate,
+      skipsPerSec: this._skipsPerSec || 0,
+      totalSkipped: this._throttleSkipCount + this._concurrencyDropCount,
+      inferenceThrottleTier: this._inferenceThrottleTier,
+      inferenceMinIntervalMs: Number(this._inferenceMinIntervalMs.toFixed(1)),
       faceAgeMs: this._faceObsTime > 0 ? Number((now - this._faceObsTime).toFixed(1)) : 0,
       poseAgeMs: this._poseObsTime > 0 ? Number((now - this._poseObsTime).toFixed(1)) : 0,
       handAgeMs: this._handsObsTime > 0 ? Number((now - this._handsObsTime).toFixed(1)) : 0,
@@ -707,7 +794,8 @@ export class InferenceScheduler {
       totalPoseCalls: this._poseCallCount,
       totalHandCalls: this._handCallCount,
       skippedHandCount: this._skippedHandCount,
-      concurrencyDropCount: this._concurrencyDropCount
+      concurrencyDropCount: this._concurrencyDropCount,
+      throttleSkipCount: this._throttleSkipCount
     };
   }
 }
