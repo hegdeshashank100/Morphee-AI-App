@@ -59,15 +59,15 @@ const expectedLineup = [
   // Female (5)
   { id: 'avatar_b', name: 'Hana', gender: 'female', category: 'anime', modelFile: 'AvatarSample_B.vrm', thumbFile: 'avatar_b.webp' },
   { id: 'avatar_a', name: 'Yuki', gender: 'female', category: 'anime', modelFile: 'AvatarSample_A.vrm', thumbFile: 'avatar_a.webp' },
-  { id: 'avatar_maya', name: 'Aiko', gender: 'female', category: 'stylized', modelFile: 'fem_vroid.vrm', thumbFile: 'avatar_maya.webp' },
+  { id: 'avatar_shibu', name: 'Aiko', gender: 'female', category: 'stylized', modelFile: 'Sendagaya_Shibu.vrm', thumbFile: 'avatar_shibu.webp' },
   { id: 'avatar_victoria', name: 'Fantasy Female', gender: 'female', category: 'anime', modelFile: 'Victoria_Rubin.vrm', thumbFile: 'avatar_victoria.webp' },
   { id: 'avatar_vita', name: 'Superhero Female', gender: 'female', category: 'stylized', modelFile: 'Vita.vrm', thumbFile: 'avatar_vita.webp' },
   // Male (5)
   { id: 'avatar_c', name: 'Taro', gender: 'male', category: 'anime', modelFile: 'AvatarSample_C.vrm', thumbFile: 'avatar_c.webp' },
   { id: 'avatar_shino', name: 'Kenji', gender: 'male', category: 'anime', modelFile: 'Sendagaya_Shino.vrm', thumbFile: 'avatar_shino.webp' },
-  { id: 'avatar_ren', name: 'Hiro', gender: 'male', category: 'stylized', modelFile: 'masc_vroid.vrm', thumbFile: 'avatar_ren.webp' },
-  { id: 'avatar_seedsan', name: 'Hero', gender: 'male', category: 'stylized', modelFile: 'Seed-san.vrm', thumbFile: 'avatar_seedsan.webp' },
-  { id: 'avatar_orion', name: 'Superhero Male', gender: 'male', category: 'stylized', modelFile: 'Avatar_Orion.vrm', thumbFile: 'avatar_orion.webp' }
+  { id: 'avatar_fumiriya', name: 'Hiro', gender: 'male', category: 'stylized', modelFile: 'Sakurada_Fumiriya.vrm', thumbFile: 'avatar_fumiriya.webp' },
+  { id: 'avatar_goodknight', name: 'Hero', gender: 'male', category: 'stylized', modelFile: 'GoodKnight.vrm', thumbFile: 'avatar_goodknight.webp' },
+  { id: 'avatar_cyberpal', name: 'Superhero Male', gender: 'male', category: 'stylized', modelFile: 'Cyberpal.vrm', thumbFile: 'avatar_cyberpal.webp' }
 ];
 
 for (const exp of expectedLineup) {
