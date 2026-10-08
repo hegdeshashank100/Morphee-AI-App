@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "desktop": "concurrently \"npm run dev\" \"wait-on tcp:5173 && electron .\"",
     "package": "vite build && electron-builder",
-    "test": "node scripts/tests/test_inference_scheduler.mjs && node scripts/tests/test_multiperson_invariants.mjs && node scripts/tests/test_render_scheduler.mjs && node scripts/tests/test_worker_manager.mjs && node scripts/tests/test_worker_recovery.mjs && node scripts/tests/test_phase3_3_accuracy.mjs && node scripts/tests/test_phase3_4_adaptation.mjs && node scripts/tests/test_phase3_5_reliability.mjs && node scripts/tests/test_tracking_stability_diagnostics.mjs && node scripts/tests/test_phase3_6_recovery_matrix.cjs",
+    "test": "node scripts/tests/test_inference_scheduler.mjs && node scripts/tests/test_multiperson_invariants.mjs && node scripts/tests/test_render_scheduler.mjs && node scripts/tests/test_worker_manager.mjs && node scripts/tests/test_worker_recovery.mjs && node scripts/tests/test_phase3_3_accuracy.mjs && node scripts/tests/test_phase3_4_adaptation.mjs && node scripts/tests/test_phase3_5_reliability.mjs && node scripts/tests/test_tracking_stability_diagnostics.mjs && node scripts/tests/test_phase3_6_recovery_matrix.cjs && node scripts/tests/test_avatar_gallery_10.mjs",
     "test:synthetic": "node scripts/tests/test_synthetic_multiperson_phase3_7.cjs",
     "benchmark": "electron scripts/benchmark/run_benchmark.cjs"
   },

@@ -1,21 +1,21 @@
 {
   "benchmarkType": "SYNTHETIC_SIMULATION",
-  "date": "2026-10-08T16:39:54.138Z",
+  "date": "2026-10-08T17:00:30.961Z",
   "results": {
     "1P": {
       "personCount": 1,
       "framesProcessed": 500,
       "trackingMs": {
-        "mean": 0.019,
-        "p50": 0.01,
-        "p95": 0.038,
-        "p99": 0.188
+        "mean": 0.028,
+        "p50": 0.013,
+        "p95": 0.047,
+        "p99": 0.279
       },
       "assignmentMs": {
-        "mean": 0.005,
+        "mean": 0.006,
         "p50": 0.003,
-        "p95": 0.006,
-        "p99": 0.079
+        "p95": 0.01,
+        "p99": 0.09
       },
       "collisions": 0,
       "avatarSwitches": 0,
@@ -28,16 +28,16 @@
       "personCount": 2,
       "framesProcessed": 500,
       "trackingMs": {
-        "mean": 0.027,
-        "p50": 0.018,
-        "p95": 0.054,
-        "p99": 0.283
+        "mean": 0.032,
+        "p50": 0.02,
+        "p95": 0.08,
+        "p99": 0.293
       },
       "assignmentMs": {
-        "mean": 0.005,
+        "mean": 0.004,
         "p50": 0.003,
-        "p95": 0.006,
-        "p99": 0.077
+        "p95": 0.008,
+        "p99": 0.016
       },
       "collisions": 0,
       "avatarSwitches": 0,
@@ -50,16 +50,16 @@
       "personCount": 4,
       "framesProcessed": 500,
       "trackingMs": {
-        "mean": 0.044,
-        "p50": 0.036,
-        "p95": 0.076,
-        "p99": 0.13
+        "mean": 0.078,
+        "p50": 0.071,
+        "p95": 0.141,
+        "p99": 0.248
       },
       "assignmentMs": {
-        "mean": 0.004,
-        "p50": 0.003,
-        "p95": 0.008,
-        "p99": 0.018
+        "mean": 0.009,
+        "p50": 0.007,
+        "p95": 0.015,
+        "p99": 0.038
       },
       "collisions": 0,
       "avatarSwitches": 0,
@@ -72,16 +72,16 @@
       "personCount": 8,
       "framesProcessed": 500,
       "trackingMs": {
-        "mean": 0.118,
-        "p50": 0.102,
-        "p95": 0.19,
-        "p99": 0.557
+        "mean": 0.151,
+        "p50": 0.12,
+        "p95": 0.255,
+        "p99": 0.576
       },
       "assignmentMs": {
-        "mean": 0.005,
-        "p50": 0.004,
-        "p95": 0.01,
-        "p99": 0.017
+        "mean": 0.007,
+        "p50": 0.005,
+        "p95": 0.014,
+        "p99": 0.019
       },
       "collisions": 0,
       "avatarSwitches": 0,

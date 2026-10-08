@@ -438,7 +438,7 @@ function renderAvatarGallery() {
   const queryOptions = {
     search: currentSearchTerm,
     presentation: (currentFilter === 'male' || currentFilter === 'female') ? currentFilter : 'all',
-    category: (currentFilter === 'anime' || currentFilter === 'stylized' || currentFilter === 'robot') ? currentFilter : 'all',
+    category: (currentFilter === 'anime' || currentFilter === 'stylized' || currentFilter === 'community') ? currentFilter : 'all',
     favoritesOnly: currentFilter === 'favorites'
   };
 
