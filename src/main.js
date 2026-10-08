@@ -1285,10 +1285,10 @@ function loop() {
         const m = primary.face.transformationMatrix;
         const yaw = Math.atan2(-m[8], m[0]) * (180 / Math.PI);
         const pitch = Math.atan2(m[9], m[10]) * (180 / Math.PI);
-        mPose.textContent = `${yaw.toFixed(1)}° / ${pitch.toFixed(1)}°`;
+        if (mPose) mPose.textContent = `${yaw.toFixed(1)}° / ${pitch.toFixed(1)}°`;
       }
     } else {
-      mPose.textContent = '--';
+      if (mPose) mPose.textContent = '--';
     }
 
     // Real-time Multi-Person Stage HUD update

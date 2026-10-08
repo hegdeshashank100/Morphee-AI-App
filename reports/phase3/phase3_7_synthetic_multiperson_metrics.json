@@ -1,21 +1,21 @@
 {
   "benchmarkType": "SYNTHETIC_SIMULATION",
-  "date": "2026-10-08T16:31:40.123Z",
+  "date": "2026-10-08T16:39:54.138Z",
   "results": {
     "1P": {
       "personCount": 1,
       "framesProcessed": 500,
       "trackingMs": {
-        "mean": 0.02,
+        "mean": 0.019,
         "p50": 0.01,
-        "p95": 0.039,
-        "p99": 0.214
+        "p95": 0.038,
+        "p99": 0.188
       },
       "assignmentMs": {
         "mean": 0.005,
         "p50": 0.003,
-        "p95": 0.008,
-        "p99": 0.084
+        "p95": 0.006,
+        "p99": 0.079
       },
       "collisions": 0,
       "avatarSwitches": 0,
@@ -28,16 +28,16 @@
       "personCount": 2,
       "framesProcessed": 500,
       "trackingMs": {
-        "mean": 0.025,
-        "p50": 0.017,
-        "p95": 0.052,
-        "p99": 0.217
+        "mean": 0.027,
+        "p50": 0.018,
+        "p95": 0.054,
+        "p99": 0.283
       },
       "assignmentMs": {
-        "mean": 0.004,
+        "mean": 0.005,
         "p50": 0.003,
         "p95": 0.006,
-        "p99": 0.011
+        "p99": 0.077
       },
       "collisions": 0,
       "avatarSwitches": 0,
@@ -52,14 +52,14 @@
       "trackingMs": {
         "mean": 0.044,
         "p50": 0.036,
-        "p95": 0.077,
-        "p99": 0.152
+        "p95": 0.076,
+        "p99": 0.13
       },
       "assignmentMs": {
         "mean": 0.004,
         "p50": 0.003,
         "p95": 0.008,
-        "p99": 0.013
+        "p99": 0.018
       },
       "collisions": 0,
       "avatarSwitches": 0,
@@ -72,16 +72,16 @@
       "personCount": 8,
       "framesProcessed": 500,
       "trackingMs": {
-        "mean": 0.114,
-        "p50": 0.098,
-        "p95": 0.171,
-        "p99": 0.426
+        "mean": 0.118,
+        "p50": 0.102,
+        "p95": 0.19,
+        "p99": 0.557
       },
       "assignmentMs": {
-        "mean": 0.006,
+        "mean": 0.005,
         "p50": 0.004,
-        "p95": 0.009,
-        "p99": 0.021
+        "p95": 0.01,
+        "p99": 0.017
       },
       "collisions": 0,
       "avatarSwitches": 0,
