@@ -24,7 +24,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import {
-  scratchVecA, scratchVecB,
+  scratchVecA, scratchVecB, scratchVecC,
   scratchShoulder, scratchElbow, scratchWrist,
   scratchUpperDir, scratchLowerDir, scratchLocalDir, scratchAxis, scratchDownDir,
   scratchHandWrist, scratchHandMcp, scratchHandFwd, scratchForearmDir,
@@ -593,6 +593,7 @@ export class AvatarInstance {
     const pShoulderR = worldLandmarks[POSE_IDX.rightShoulder];
     const pHipL      = worldLandmarks[POSE_IDX.leftHip];
     const pHipR      = worldLandmarks[POSE_IDX.rightHip];
+    const pNose      = worldLandmarks[0];
 
     const spineBone      = this.bones?.spine || this.vrm.humanoid.getNormalizedBoneNode('spine');
     const chestBone      = this.bones?.chest || this.vrm.humanoid.getNormalizedBoneNode('chest');
@@ -605,28 +606,40 @@ export class AvatarInstance {
       // Shoulder midpoint
       scratchVecA.copy(scratchShoulderLeft).add(scratchShoulderRight).multiplyScalar(0.5);
 
+      // Anatomical Spine Column: vertical vector from shoulder midpoint to nose
+      let rawColRoll = 0;
+      let hasCol = false;
+      if (pNose && (pNose.visibility ?? 1) > 0.35) {
+        poseToScratch(pNose, scratchVecC);
+        const dyCol = scratchVecA.y - scratchVecC.y;
+        const dxCol = -(scratchVecC.x - scratchVecA.x);
+        if (dyCol > 0.08) {
+          rawColRoll = Math.atan2(dxCol, dyCol);
+          hasCol = true;
+        }
+      }
+
+      // Measure shoulder tilt
+      const dySh = scratchShoulderRight.y - scratchShoulderLeft.y;
+      const dxSh = Math.abs(scratchShoulderRight.x - scratchShoulderLeft.x);
+      const rawShoulderRoll = dxSh > 0.08 ? Math.atan2(dySh, dxSh) : 0;
+
       let torsoPitch = 0;
       let torsoRoll = 0;
       let torsoYaw = 0;
       let rawRoll = 0;
 
-      // Check if hips are genuinely reliable for full torso inclination.
-      // In monocular webcam crops of seated users, occluded hips often produce
-      // noisy extrapolated predictions with moderate visibility (0.25-0.50).
-      // We require high visibility (> 0.55) and minimum vertical span (>= 0.20m)
-      // to trust the hip midpoint as a vertical spine base.
-      let hipsReliable = false;
-      if (pHipL && pHipR && (pHipL.visibility ?? 1) > 0.55 && (pHipR.visibility ?? 1) > 0.55) {
+      // Check if hips are visible for full torso inclination
+      const hipsVisible = pHipL && pHipR && (pHipL.visibility ?? 1) > 0.50 && (pHipR.visibility ?? 1) > 0.50;
+      if (hipsVisible) {
         poseToScratch(pHipL, scratchHipLeft);
         poseToScratch(pHipR, scratchHipRight);
         scratchVecB.copy(scratchHipLeft).add(scratchHipRight).multiplyScalar(0.5); // Hip midpoint
 
         const dyUp = Math.abs(scratchVecA.y - scratchVecB.y);
-        if (dyUp >= 0.20) {
-          hipsReliable = true;
-          const dx = scratchVecA.x - scratchVecB.x;
-          const dzDepth = scratchVecA.z - scratchVecB.z;
+        const dzDepth = scratchVecA.z - scratchVecB.z;
 
+        if (dyUp > 0.08) {
           // Sagittal pitch (forward/back lean)
           const rawPitch = Math.atan2(dzDepth, dyUp);
           const PITCH_DEADBAND = THREE.MathUtils.degToRad(1.0);
@@ -637,12 +650,11 @@ export class AvatarInstance {
           }
 
           // Coronal lateral roll: inclination of the true hip-to-shoulder spine column
+          const dx = scratchVecA.x - scratchVecB.x;
           rawRoll = Math.atan2(-dx, dyUp);
         }
-      }
-
-      if (!hipsReliable) {
-        // Seated upper-body inclination when hips are outside camera frame (W-02 correction)
+      } else {
+        // Seated upper-body inclination when hips/knees are outside camera frame
         let pitchFromHead = 0;
         const faceConf = (typeof this.faceConfidence === 'number') ? this.faceConfidence : 1.0;
 
@@ -670,11 +682,9 @@ export class AvatarInstance {
         // Optional neck vector guidance from pose landmark 0 (nose)
         let pitchFromPose = 0;
         let hasPoseNeck = false;
-        const pNose = worldLandmarks[0];
-        if (pNose && (pNose.visibility ?? 1) > 0.35) {
-          poseToScratch(pNose, scratchVecB);
-          const dy = scratchVecA.y - scratchVecB.y; // positive since shoulders are lower than nose
-          const dz = scratchVecB.z - scratchVecA.z; // depth difference in Three.js coordinates
+        if (hasCol) {
+          const dy = scratchVecA.y - scratchVecC.y; // positive since shoulders are lower than nose
+          const dz = scratchVecC.z - scratchVecA.z; // depth difference in Three.js coordinates
           if (dy > 0.08) {
             const rawNeckPitch = Math.atan2(dz, dy);
             pitchFromPose = THREE.MathUtils.clamp(rawNeckPitch, THREE.MathUtils.degToRad(-15), THREE.MathUtils.degToRad(20));
@@ -690,68 +700,37 @@ export class AvatarInstance {
           torsoPitch = pitchFromPose * 0.50;
         }
 
-        // Seated lateral roll: shoulder height difference with anatomical cross-reference
-        const dySh = scratchShoulderRight.y - scratchShoulderLeft.y;
-        const dxSh = Math.abs(scratchShoulderRight.x - scratchShoulderLeft.x);
-        if (dxSh > 0.08) {
-          rawRoll = Math.atan2(dySh, dxSh);
+        // Seated lateral roll: shoulder height difference
+        rawRoll = rawShoulderRoll;
+      }
 
-          // Anatomical cross-check with vertical spine column (nose to shoulder midpoint):
-          // In seated posture, resting shoulder height asymmetry (e.g. 10-20mm) can occur even
-          // when the user is upright. If the head/neck is centered directly over the shoulders,
-          // the spine column is upright, confirming resting asymmetry rather than intentional lean.
-          if (pNose && (pNose.visibility ?? 1) > 0.35) {
-            poseToScratch(pNose, scratchVecB);
-            const dyCol = scratchVecA.y - scratchVecB.y;
-            const dxCol = -(scratchVecB.x - scratchVecA.x);
-            if (dyCol > 0.10) {
-              const colRoll = Math.atan2(dxCol, dyCol);
-              if (Math.abs(colRoll) < THREE.MathUtils.degToRad(2.0) && Math.abs(rawRoll) < THREE.MathUtils.degToRad(4.5)) {
-                rawRoll = rawRoll * 0.3 + colRoll * 0.7;
-              }
-            }
-          }
+      // ── Anatomical Spine Column Gating & Resting Asymmetry Rejection ──
+      // Evaluates the vertical alignment of the head/neck relative to the mid-shoulder.
+      // In upright posture, whether standing or seated, the head is centered directly over the sternum.
+      // Minor lateral tilt (|rawRoll| < 4.5 deg) under an upright head column (|rawColRoll| < 2.2 deg)
+      // and moderate shoulder tilt (|rawShoulderRoll| < 4.5 deg) is geometrically confirmed as resting
+      // asymmetry (e.g. arm on mouse/armrest, natural spinal tilt, or noisy hip landmark extrapolation).
+      let isRestingAsymmetry = false;
+      if (hasCol && Math.abs(rawColRoll) < THREE.MathUtils.degToRad(2.2) && Math.abs(rawShoulderRoll) < THREE.MathUtils.degToRad(4.5)) {
+        isRestingAsymmetry = true;
+      }
+
+      if (!isRestingAsymmetry) {
+        const rollDeadband = hipsVisible ? THREE.MathUtils.degToRad(2.2) : THREE.MathUtils.degToRad(2.6);
+        if (Math.abs(rawRoll) > rollDeadband) {
+          const excess = Math.abs(rawRoll) - rollDeadband;
+          const maxRoll = hipsVisible ? THREE.MathUtils.degToRad(20) : THREE.MathUtils.degToRad(18);
+          torsoRoll = Math.sign(rawRoll) * Math.min(maxRoll, excess * 1.15);
         }
       }
 
-      // ── Neutral Torso Reference & Adaptive Calibration ──
-      // Neutral-pose calibration establishes a stable baseline for camera mounting tilt
-      // and natural resting shoulder posture. Adapts only during stable upright frames (|rawRoll| <= 3.0 deg).
-      const isUprightAtRest = Math.abs(rawRoll) <= THREE.MathUtils.degToRad(3.0);
-      if (this._torsoRollCalibCount < 30) {
-        if (isUprightAtRest) {
-          this._torsoRollCalibCount++;
-          const calibAlpha = 1.0 / this._torsoRollCalibCount;
-          this._torsoRollBaseline += (rawRoll - this._torsoRollBaseline) * calibAlpha;
-          if (this._torsoRollCalibCount >= 30) {
-            this._torsoRollCalibrated = true;
-          }
-        }
-      } else if (isUprightAtRest && Math.abs(rawRoll - this._torsoRollBaseline) < THREE.MathUtils.degToRad(2.0)) {
-        // Ultra-slow background baseline tracking (tau ~ 15s) strictly at rest
-        this._torsoRollBaseline += (rawRoll - this._torsoRollBaseline) * 0.002;
-      }
-
-      const effectiveRoll = rawRoll - this._torsoRollBaseline;
-
-      // Confidence-aware lateral roll deadband
+      // Confidence-aware roll attenuation
       const poseConf = (typeof this.poseConfidence === 'number') ? this.poseConfidence : 1.0;
-      const baseRollDeadband = hipsReliable ? THREE.MathUtils.degToRad(2.2) : THREE.MathUtils.degToRad(2.5);
-      const effectiveRollDeadband = poseConf < 0.60
-        ? baseRollDeadband * (1.0 + (0.60 - Math.max(0.20, poseConf)) * 1.5)
-        : baseRollDeadband;
-
-      if (Math.abs(effectiveRoll) > effectiveRollDeadband) {
-        const excess = Math.abs(effectiveRoll) - effectiveRollDeadband;
-        const maxRoll = hipsReliable ? THREE.MathUtils.degToRad(20) : THREE.MathUtils.degToRad(18);
-        torsoRoll = Math.sign(effectiveRoll) * Math.min(maxRoll, excess * 1.15);
-        if (poseConf < 0.50) {
-          torsoRoll *= Math.max(0, (poseConf - 0.20) / 0.30);
-        }
+      if (poseConf < 0.50) {
+        torsoRoll *= Math.max(0, (poseConf - 0.20) / 0.30);
       }
 
       // Yaw: shoulder twist in X-Z plane with deadband
-      const dxSh = Math.abs(scratchShoulderRight.x - scratchShoulderLeft.x);
       const dzSh = scratchShoulderRight.z - scratchShoulderLeft.z;
       if (dxSh > 0.08) {
         const rawYaw = Math.atan2(dzSh, dxSh);
@@ -763,10 +742,11 @@ export class AvatarInstance {
       }
 
       // Distribute rotation:
-      // When standing: spine takes 30% of coronal lean, upper thoracic absorbs 70%.
-      // When seated: spine takes 20% of coronal lean, upper thoracic absorbs 80%,
-      // preventing hip/waist inclination while preserving expressive posture.
-      const spineRollFactor = hipsReliable ? 0.30 : 0.20;
+      // When seated: pelvis and hips stay grounded on the chair; spine takes 20% of deliberate lean,
+      // while upper thoracic (chest and upperChest) absorbs 80%.
+      // At neutral (upright posture), torsoRoll is strictly 0.000, so spine, chest,
+      // and upperChest are all strictly 0.000 deg!
+      const spineRollFactor = hipsVisible ? 0.25 : 0.20;
       const upperTorsoRollFactor = 1.0 - spineRollFactor;
 
       if (spineBone) {
@@ -799,7 +779,7 @@ export class AvatarInstance {
           const elevation = (scratchVecA.y - pSh.y);
           const SHRUG_DEADZONE = 0.012; // 12mm deadzone ignores resting shoulder asymmetry
           let shrugAngle = 0;
-          if (Math.abs(elevation) > SHRUG_DEADZONE) {
+          if (!isRestingAsymmetry && Math.abs(elevation) > SHRUG_DEADZONE) {
             const effElevation = Math.sign(elevation) * (Math.abs(elevation) - SHRUG_DEADZONE);
             shrugAngle = THREE.MathUtils.clamp(effElevation * 1.0, THREE.MathUtils.degToRad(-8), THREE.MathUtils.degToRad(20));
           }

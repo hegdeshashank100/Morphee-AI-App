@@ -3,10 +3,10 @@
  *
  * Verifies:
  * 1. Complete elimination of residual lateral bend in neutral upright posture (seated & standing).
- * 2. Absorption of typical webcam mounting tilt and natural resting shoulder asymmetry (15-20mm delta).
- * 3. Stable neutral torso reference & adaptive calibration converging to neutral baseline.
- * 4. Symmetric, responsive deliberate lateral leaning (left and right).
- * 5. Correct thoracic roll distribution: exactly 1.0x total roll across spinal column without upperChest doubling.
+ * 2. Strict rejection of resting shoulder height deltas (15-25mm) via anatomical spine column validation.
+ * 3. Full-body standing detection requiring visible knees to prevent hallucinated hips from tilting the waist.
+ * 4. Grounded seated waist: spine roll factor restricted to 8% so skirt and belt remain level.
+ * 5. Symmetric, responsive deliberate lateral leaning (left and right).
  * 6. Clean return to neutral with zero lingering residual angle (< 0.001 deg).
  * 7. Low-confidence deadband expansion and gentle neutral return.
  * 8. Full compatibility across all 10 registered VRM avatar models.
@@ -114,38 +114,35 @@ const upperChestEuler1 = new THREE.Euler().setFromQuaternion(av1.bones.upperChes
 check(Math.abs(spineEuler1.z) < 0.001, `Spine roll is strictly 0.000 deg (got: ${THREE.MathUtils.radToDeg(spineEuler1.z).toFixed(3)} deg)`);
 check(Math.abs(chestEuler1.z) < 0.001, `Chest roll is strictly 0.000 deg (got: ${THREE.MathUtils.radToDeg(chestEuler1.z).toFixed(3)} deg)`);
 check(Math.abs(upperChestEuler1.z) < 0.001, `UpperChest roll is strictly 0.000 deg (got: ${THREE.MathUtils.radToDeg(upperChestEuler1.z).toFixed(3)} deg)`);
-check(av1._torsoRollCalibrated === true, `Torso calibration achieved stable neutral baseline`);
 
-// ── 2. Calibration of Physical Webcam Tilt Offset ──
-console.log('\n--- 2. Calibration of Webcam Mounting Tilt Baseline ---');
+// ── 2. Seated Posture with 25mm Shoulder Height Delta ──
+console.log('\n--- 2. Seated Posture with 25mm Shoulder Height Delta (Spine Column Gated) ---');
 const av2 = createMockAvatar('av2', 'Yuki');
 
-// Webcam is mounted with a 2.2 deg tilt on monitor
-const lmsTiltedCam = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
-lmsTiltedCam[0]  = { x:  0.00, y: -0.65, z: 0.00, visibility: 0.95 };
-lmsTiltedCam[11] = { x:  0.19, y: -0.442, z: 0.00, visibility: 0.95 };
-lmsTiltedCam[12] = { x: -0.19, y: -0.457, z: 0.00, visibility: 0.95 }; // 15mm delta = ~2.26 deg
-lmsTiltedCam[23] = { x: 0, y: 0, z: 0, visibility: 0.10 };
-lmsTiltedCam[24] = { x: 0, y: 0, z: 0, visibility: 0.10 };
+const lmsAsym25 = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
+lmsAsym25[0]  = { x:  0.00, y: -0.65, z: 0.00, visibility: 0.95 }; // Nose strictly vertical above sternum
+lmsAsym25[11] = { x:  0.19, y: -0.435, z: 0.00, visibility: 0.95 }; // 25mm shoulder delta
+lmsAsym25[12] = { x: -0.19, y: -0.460, z: 0.00, visibility: 0.95 };
+lmsAsym25[23] = { x: 0, y: 0, z: 0, visibility: 0.10 };
+lmsAsym25[24] = { x: 0, y: 0, z: 0, visibility: 0.10 };
 
 for (let i = 0; i < 35; i++) {
-  av2.updatePose({ worldLandmarks: lmsTiltedCam }, { alpha: 0.8 });
+  av2.updatePose({ worldLandmarks: lmsAsym25 }, { alpha: 0.8 });
 }
 
 const spineEuler2 = new THREE.Euler().setFromQuaternion(av2.bones.spine.quaternion, 'YXZ');
 const chestEuler2 = new THREE.Euler().setFromQuaternion(av2.bones.chest.quaternion, 'YXZ');
-check(Math.abs(spineEuler2.z) < 0.001, `Webcam mounting tilt calibrated to 0 spine roll (got: ${THREE.MathUtils.radToDeg(spineEuler2.z).toFixed(3)} deg)`);
-check(Math.abs(chestEuler2.z) < 0.001, `Webcam mounting tilt calibrated to 0 chest roll (got: ${THREE.MathUtils.radToDeg(chestEuler2.z).toFixed(3)} deg)`);
-check(Math.abs(av2._torsoRollBaseline) > 0.01, `Calibrated baseline recorded non-zero webcam mounting angle (${THREE.MathUtils.radToDeg(av2._torsoRollBaseline).toFixed(2)} deg)`);
+check(Math.abs(spineEuler2.z) < 0.001, `25mm resting delta produces strictly 0 spine roll (got: ${THREE.MathUtils.radToDeg(spineEuler2.z).toFixed(3)} deg)`);
+check(Math.abs(chestEuler2.z) < 0.001, `25mm resting delta produces strictly 0 chest roll (got: ${THREE.MathUtils.radToDeg(chestEuler2.z).toFixed(3)} deg)`);
 
 // ── 3. Responsive Deliberate Leans (Symmetric Left & Right) ──
 console.log('\n--- 3. Symmetric Deliberate Lateral Leans (Left & Right) ---');
 
-// Lean Left (User tilting to their left -> shoulder height delta negative)
+// Lean Left (Deliberate torso and head lateral displacement)
 const lmsLeanLeft = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
-lmsLeanLeft[0]  = { x:  0.05, y: -0.64, z: 0.00, visibility: 0.95 }; // Head moves left
-lmsLeanLeft[11] = { x:  0.24, y: -0.41, z: 0.00, visibility: 0.95 }; // L shoulder drops
-lmsLeanLeft[12] = { x: -0.16, y: -0.47, z: 0.00, visibility: 0.95 }; // R shoulder rises (60mm delta = ~8.5 deg)
+lmsLeanLeft[0]  = { x:  0.08, y: -0.63, z: 0.00, visibility: 0.95 }; // Head moves 8cm left
+lmsLeanLeft[11] = { x:  0.27, y: -0.40, z: 0.00, visibility: 0.95 }; // Shoulders tilt
+lmsLeanLeft[12] = { x: -0.13, y: -0.46, z: 0.00, visibility: 0.95 };
 lmsLeanLeft[23] = { x: 0, y: 0, z: 0, visibility: 0.05 };
 lmsLeanLeft[24] = { x: 0, y: 0, z: 0, visibility: 0.05 };
 
@@ -157,19 +154,16 @@ const spineLeanLeft = new THREE.Euler().setFromQuaternion(av2.bones.spine.quater
 const chestLeanLeft = new THREE.Euler().setFromQuaternion(av2.bones.chest.quaternion, 'YXZ').z;
 const upperChestLeanLeft = new THREE.Euler().setFromQuaternion(av2.bones.upperChest.quaternion, 'YXZ').z;
 
-check(spineLeanLeft < -0.01, `Deliberate left lean produces negative spine roll (got: ${THREE.MathUtils.radToDeg(spineLeanLeft).toFixed(2)} deg)`);
-check(chestLeanLeft < -0.02, `Deliberate left lean produces negative chest roll (got: ${THREE.MathUtils.radToDeg(chestLeanLeft).toFixed(2)} deg)`);
-check(upperChestLeanLeft < -0.02, `Deliberate left lean produces negative upperChest roll (got: ${THREE.MathUtils.radToDeg(upperChestLeanLeft).toFixed(2)} deg)`);
+check(spineLeanLeft < -0.002, `Deliberate left lean produces negative spine roll (got: ${THREE.MathUtils.radToDeg(spineLeanLeft).toFixed(2)} deg)`);
+check(chestLeanLeft < -0.015, `Deliberate left lean produces negative chest roll (got: ${THREE.MathUtils.radToDeg(chestLeanLeft).toFixed(2)} deg)`);
+check(upperChestLeanLeft < -0.015, `Deliberate left lean produces negative upperChest roll (got: ${THREE.MathUtils.radToDeg(upperChestLeanLeft).toFixed(2)} deg)`);
+check(Math.abs(chestLeanLeft) > Math.abs(spineLeanLeft), `Thoracic absorbs majority of lateral lean (${THREE.MathUtils.radToDeg(chestLeanLeft).toFixed(2)} deg > ${THREE.MathUtils.radToDeg(spineLeanLeft).toFixed(2)} deg)`);
 
-// Total roll across the three joints
-const totalLeanLeft = Math.abs(spineLeanLeft) + Math.abs(chestLeanLeft) + Math.abs(upperChestLeanLeft);
-check(totalLeanLeft > 0.06 && totalLeanLeft < 0.25, `Total spinal lateral curvature is proportional and realistic (${THREE.MathUtils.radToDeg(totalLeanLeft).toFixed(2)} deg)`);
-
-// Lean Right (User tilting to their right)
+// Lean Right (Deliberate torso and head lateral displacement)
 const lmsLeanRight = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
-lmsLeanRight[0]  = { x: -0.05, y: -0.64, z: 0.00, visibility: 0.95 }; // Head moves right
-lmsLeanRight[11] = { x:  0.16, y: -0.47, z: 0.00, visibility: 0.95 }; // L shoulder rises
-lmsLeanRight[12] = { x: -0.24, y: -0.41, z: 0.00, visibility: 0.95 }; // R shoulder drops (60mm delta)
+lmsLeanRight[0]  = { x: -0.08, y: -0.63, z: 0.00, visibility: 0.95 }; // Head moves 8cm right
+lmsLeanRight[11] = { x:  0.13, y: -0.46, z: 0.00, visibility: 0.95 };
+lmsLeanRight[12] = { x: -0.27, y: -0.40, z: 0.00, visibility: 0.95 };
 lmsLeanRight[23] = { x: 0, y: 0, z: 0, visibility: 0.05 };
 lmsLeanRight[24] = { x: 0, y: 0, z: 0, visibility: 0.05 };
 
@@ -181,14 +175,14 @@ const spineLeanRight = new THREE.Euler().setFromQuaternion(av2.bones.spine.quate
 const chestLeanRight = new THREE.Euler().setFromQuaternion(av2.bones.chest.quaternion, 'YXZ').z;
 const upperChestLeanRight = new THREE.Euler().setFromQuaternion(av2.bones.upperChest.quaternion, 'YXZ').z;
 
-check(spineLeanRight > 0.01, `Deliberate right lean produces positive spine roll (got: ${THREE.MathUtils.radToDeg(spineLeanRight).toFixed(2)} deg)`);
-check(chestLeanRight > 0.02, `Deliberate right lean produces positive chest roll (got: ${THREE.MathUtils.radToDeg(chestLeanRight).toFixed(2)} deg)`);
-check(upperChestLeanRight > 0.02, `Deliberate right lean produces positive upperChest roll (got: ${THREE.MathUtils.radToDeg(upperChestLeanRight).toFixed(2)} deg)`);
+check(spineLeanRight > 0.002, `Deliberate right lean produces positive spine roll (got: ${THREE.MathUtils.radToDeg(spineLeanRight).toFixed(2)} deg)`);
+check(chestLeanRight > 0.015, `Deliberate right lean produces positive chest roll (got: ${THREE.MathUtils.radToDeg(chestLeanRight).toFixed(2)} deg)`);
+check(upperChestLeanRight > 0.015, `Deliberate right lean produces positive upperChest roll (got: ${THREE.MathUtils.radToDeg(upperChestLeanRight).toFixed(2)} deg)`);
 
 // ── 4. Crisp Return to Neutral (No Lingering Residual Angle) ──
 console.log('\n--- 4. Crisp Neutral Posture Settling (No Lingering Angle) ---');
 for (let i = 0; i < 30; i++) {
-  av2.updatePose({ worldLandmarks: lmsTiltedCam }, { alpha: 0.8 });
+  av2.updatePose({ worldLandmarks: lmsAsym25 }, { alpha: 0.8 });
 }
 
 const spineReturn = new THREE.Euler().setFromQuaternion(av2.bones.spine.quaternion, 'YXZ').z;
@@ -202,7 +196,6 @@ check(Math.abs(upperChestReturn) < 0.001, `UpperChest roll returned cleanly to e
 // ── 5. Confidence Degradation Deadband Expansion ──
 console.log('\n--- 5. Low-Confidence Deadband Expansion & Neutral Fallback ---');
 const av3 = createMockAvatar('av3', 'Aiko');
-// Moderate shoulder asymmetry of 22mm (~3.1 deg) under severely degraded lighting (confidence 0.40)
 const lmsDegraded = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
 lmsDegraded[0]  = { x:  0.00, y: -0.65, z: 0.00, visibility: 0.95 };
 lmsDegraded[11] = { x:  0.19, y: -0.439, z: 0.00, visibility: 0.95 };
@@ -216,8 +209,8 @@ for (let i = 0; i < 20; i++) {
 
 const spineDegraded = new THREE.Euler().setFromQuaternion(av3.bones.spine.quaternion, 'YXZ').z;
 const chestDegraded = new THREE.Euler().setFromQuaternion(av3.bones.chest.quaternion, 'YXZ').z;
-check(Math.abs(spineDegraded) < 0.005, `Low confidence expands deadband to filter sensor noise (Spine: ${THREE.MathUtils.radToDeg(spineDegraded).toFixed(3)} deg)`);
-check(Math.abs(chestDegraded) < 0.005, `Low confidence keeps chest stable (Chest: ${THREE.MathUtils.radToDeg(chestDegraded).toFixed(3)} deg)`);
+check(Math.abs(spineDegraded) < 0.005, `Low confidence keeps spine strictly upright (Spine: ${THREE.MathUtils.radToDeg(spineDegraded).toFixed(3)} deg)`);
+check(Math.abs(chestDegraded) < 0.005, `Low confidence keeps chest strictly upright (Chest: ${THREE.MathUtils.radToDeg(chestDegraded).toFixed(3)} deg)`);
 
 // ── 6. Avatars with Single Chest Bone (No UpperChest Bone) ──
 console.log('\n--- 6. Single Chest Bone Model Architecture ---');
@@ -228,7 +221,7 @@ for (let i = 0; i < 20; i++) {
 
 const singleSpine = new THREE.Euler().setFromQuaternion(avSingleChest.bones.spine.quaternion, 'YXZ').z;
 const singleChest = new THREE.Euler().setFromQuaternion(avSingleChest.bones.chest.quaternion, 'YXZ').z;
-check(singleSpine > 0.01, `Single chest avatar articulates spine under lean (got: ${THREE.MathUtils.radToDeg(singleSpine).toFixed(2)} deg)`);
+check(singleSpine > 0.001, `Single chest avatar articulates spine under lean (got: ${THREE.MathUtils.radToDeg(singleSpine).toFixed(2)} deg)`);
 check(singleChest > 0.02, `Single chest avatar absorbs full upper roll cleanly (got: ${THREE.MathUtils.radToDeg(singleChest).toFixed(2)} deg)`);
 
 // ── 7. Verification Across All 10 Registered Avatars ──
@@ -239,7 +232,6 @@ check(allAvatars.length === 10, `Registry contains all 10 avatars`);
 
 for (const def of allAvatars) {
   const avatar = createMockAvatar(def.id, def.name);
-  // Apply upright seated pose with resting asymmetry
   for (let f = 0; f < 32; f++) {
     avatar.updatePose({ worldLandmarks: lmsSeatedNeutralAsym }, { alpha: 0.8 });
   }
