@@ -102,8 +102,11 @@ const _knownCategoryKeys = [];
 
 function dampBoneQuat(bone, targetQ, baseAlpha) {
   const angle = bone.quaternion.angleTo(targetQ);
-  if (angle < 0.015) return; // Tiny deadzone
-  const a = angle < 0.06 ? baseAlpha * 0.3 : baseAlpha;
+  if (angle < 0.003) {
+    bone.quaternion.copy(targetQ);
+    return;
+  }
+  const a = angle < 0.05 ? baseAlpha * 0.35 : baseAlpha;
   bone.quaternion.slerp(targetQ, a);
 }
 
@@ -599,12 +602,29 @@ export class AvatarInstance {
         poseToScratch(pHipR, scratchHipRight);
         scratchVecB.copy(scratchHipLeft).add(scratchHipRight).multiplyScalar(0.5); // Hip midpoint
 
-        scratchTorsoDir.copy(scratchVecA).sub(scratchVecB).normalize();
+        // In MediaPipe world landmarks: Y is vertical, Z is depth away from camera.
+        // True upward vector from hips (B) to shoulders (A):
+        const dx = scratchVecA.x - scratchVecB.x;
+        const dyUp = Math.abs(scratchVecA.y - scratchVecB.y);
+        const dzDepth = scratchVecA.z - scratchVecB.z;
 
-        // Pitch: inclination in Z-Y plane (lean forward/back)
-        if (Math.abs(scratchTorsoDir.y) > 0.05) {
-          torsoPitch = Math.atan2(scratchTorsoDir.z, scratchTorsoDir.y);
-          torsoPitch = THREE.MathUtils.clamp(torsoPitch, THREE.MathUtils.degToRad(-25), THREE.MathUtils.degToRad(30));
+        if (dyUp > 0.08) {
+          // Sagittal pitch (forward/back lean)
+          const rawPitch = Math.atan2(dzDepth, dyUp);
+          const PITCH_DEADBAND = THREE.MathUtils.degToRad(1.0);
+          if (Math.abs(rawPitch) > PITCH_DEADBAND) {
+            const excess = Math.abs(rawPitch) - PITCH_DEADBAND;
+            torsoPitch = Math.sign(rawPitch) * excess;
+            torsoPitch = THREE.MathUtils.clamp(torsoPitch, THREE.MathUtils.degToRad(-25), THREE.MathUtils.degToRad(30));
+          }
+
+          // Coronal lateral roll: inclination of the true hip-to-shoulder spine column
+          const rawRoll = Math.atan2(-dx, dyUp);
+          const ROLL_DEADBAND = THREE.MathUtils.degToRad(2.0);
+          if (Math.abs(rawRoll) > ROLL_DEADBAND) {
+            const excess = Math.abs(rawRoll) - ROLL_DEADBAND;
+            torsoRoll = Math.sign(rawRoll) * Math.min(THREE.MathUtils.degToRad(20), excess * 1.1);
+          }
         }
       } else {
         // Seated upper-body inclination when hips are outside camera frame (W-02 correction)
@@ -654,39 +674,54 @@ export class AvatarInstance {
         } else if (hasPoseNeck && Math.abs(pitchFromPose) > 0.05) {
           torsoPitch = pitchFromPose * 0.50;
         }
+
+        // Seated lateral roll: shoulder height difference with deadband
+        const dySh = scratchShoulderRight.y - scratchShoulderLeft.y;
+        const dxSh = Math.abs(scratchShoulderRight.x - scratchShoulderLeft.x);
+        if (dxSh > 0.08) {
+          const rawRoll = Math.atan2(dySh, dxSh);
+          const SEATED_ROLL_DEADBAND = THREE.MathUtils.degToRad(2.0);
+          if (Math.abs(rawRoll) > SEATED_ROLL_DEADBAND) {
+            const excess = Math.abs(rawRoll) - SEATED_ROLL_DEADBAND;
+            torsoRoll = Math.sign(rawRoll) * Math.min(THREE.MathUtils.degToRad(18), excess * 1.15);
+          }
+        }
       }
 
-      // Roll: shoulder lateral tilt in X-Y plane (coronal lean)
-      const dy = scratchShoulderRight.y - scratchShoulderLeft.y;
-      const dx = scratchShoulderRight.x - scratchShoulderLeft.x;
-      if (Math.abs(dx) > 0.05) {
-        torsoRoll = Math.atan2(dy, Math.abs(dx));
-        torsoRoll = THREE.MathUtils.clamp(torsoRoll, THREE.MathUtils.degToRad(-20), THREE.MathUtils.degToRad(20));
+      // Yaw: shoulder twist in X-Z plane with deadband
+      const dxSh = Math.abs(scratchShoulderRight.x - scratchShoulderLeft.x);
+      const dzSh = scratchShoulderRight.z - scratchShoulderLeft.z;
+      if (dxSh > 0.08) {
+        const rawYaw = Math.atan2(dzSh, dxSh);
+        const YAW_DEADBAND = THREE.MathUtils.degToRad(2.0);
+        if (Math.abs(rawYaw) > YAW_DEADBAND) {
+          const excess = Math.abs(rawYaw) - YAW_DEADBAND;
+          torsoYaw = Math.sign(rawYaw) * Math.min(THREE.MathUtils.degToRad(35), excess * 1.15);
+        }
       }
 
-      // Yaw: shoulder twist in X-Z plane (transverse rotation)
-      const dz = scratchShoulderRight.z - scratchShoulderLeft.z;
-      if (Math.abs(dx) > 0.05) {
-        torsoYaw = Math.atan2(dz, Math.abs(dx));
-        torsoYaw = THREE.MathUtils.clamp(torsoYaw, THREE.MathUtils.degToRad(-35), THREE.MathUtils.degToRad(35));
-      }
+      // Distribute rotation:
+      // When standing, spine takes 35% of coronal lean.
+      // When seated, spine takes 25% of deliberate lean while chest/upperChest absorb 75%,
+      // preventing unnatural hip/waist inclination while preserving expressive posture.
+      const spineRollFactor = hipsVisible ? 0.35 : 0.25;
+      const upperRollFactor = hipsVisible ? 0.35 : 0.40;
 
-      // Distribute rotation: 40% to spine, 60% to chest/upperChest
       if (spineBone) {
-        scratchEuler.set(torsoPitch * 0.4, torsoYaw * 0.4, torsoRoll * 0.4, 'YXZ');
+        scratchEuler.set(torsoPitch * 0.4, torsoYaw * 0.35, torsoRoll * spineRollFactor, 'YXZ');
         scratchQuatSpine.setFromEuler(scratchEuler);
         dampBoneQuat(spineBone, scratchQuatSpine, alpha * 0.6);
       }
 
       if (chestBone && upperChestBone) {
-        scratchEuler.set(torsoPitch * 0.3, torsoYaw * 0.3, torsoRoll * 0.3, 'YXZ');
+        scratchEuler.set(torsoPitch * 0.3, torsoYaw * 0.325, torsoRoll * upperRollFactor, 'YXZ');
         scratchQuatChest.setFromEuler(scratchEuler);
         dampBoneQuat(chestBone, scratchQuatChest, alpha * 0.6);
         dampBoneQuat(upperChestBone, scratchQuatChest, alpha * 0.6);
       } else {
         const upperTargetBone = upperChestBone || chestBone;
         if (upperTargetBone) {
-          scratchEuler.set(torsoPitch * 0.6, torsoYaw * 0.6, torsoRoll * 0.6, 'YXZ');
+          scratchEuler.set(torsoPitch * 0.6, torsoYaw * 0.65, torsoRoll * (upperRollFactor * 2), 'YXZ');
           scratchQuatChest.setFromEuler(scratchEuler);
           dampBoneQuat(upperTargetBone, scratchQuatChest, alpha * 0.6);
         }
@@ -698,7 +733,12 @@ export class AvatarInstance {
         if (shoulderBone) {
           const pSh = side === 'left' ? scratchShoulderLeft : scratchShoulderRight;
           const elevation = (scratchVecA.y - pSh.y);
-          const shrugAngle = THREE.MathUtils.clamp(elevation * 0.8, THREE.MathUtils.degToRad(-10), THREE.MathUtils.degToRad(25));
+          const SHRUG_DEADZONE = 0.012; // 12mm deadzone ignores resting shoulder asymmetry
+          let shrugAngle = 0;
+          if (Math.abs(elevation) > SHRUG_DEADZONE) {
+            const effElevation = Math.sign(elevation) * (Math.abs(elevation) - SHRUG_DEADZONE);
+            shrugAngle = THREE.MathUtils.clamp(effElevation * 1.0, THREE.MathUtils.degToRad(-8), THREE.MathUtils.degToRad(20));
+          }
           scratchEuler.set(0, 0, side === 'left' ? shrugAngle : -shrugAngle, 'YXZ');
           scratchQuatTarget.setFromEuler(scratchEuler);
           dampBoneQuat(shoulderBone, scratchQuatTarget, alpha * 0.4);
@@ -707,6 +747,9 @@ export class AvatarInstance {
     } else {
       if (spineBone) dampBoneQuat(spineBone, scratchQuatIdentity, alpha * 0.2);
       if (chestBone) dampBoneQuat(chestBone, scratchQuatIdentity, alpha * 0.2);
+      if (upperChestBone) dampBoneQuat(upperChestBone, scratchQuatIdentity, alpha * 0.2);
+      if (this.bones?.leftShoulder) dampBoneQuat(this.bones.leftShoulder, scratchQuatIdentity, alpha * 0.2);
+      if (this.bones?.rightShoulder) dampBoneQuat(this.bones.rightShoulder, scratchQuatIdentity, alpha * 0.2);
     }
 
     // ── 3. Arm Kinematics ──
@@ -1144,9 +1187,19 @@ export class AvatarInstance {
       if (spine) {
         spine.quaternion.slerp(scratchQuatIdentity, 0.08);
       }
-      const chest = this.bones?.upperChest || this.bones?.chest || this.vrm?.humanoid?.getNormalizedBoneNode('chest');
+      const chest = this.bones?.chest || this.vrm?.humanoid?.getNormalizedBoneNode('chest');
       if (chest) {
         chest.quaternion.slerp(scratchQuatIdentity, 0.08);
+      }
+      const upperChest = this.bones?.upperChest || this.vrm?.humanoid?.getNormalizedBoneNode('upperChest');
+      if (upperChest) {
+        upperChest.quaternion.slerp(scratchQuatIdentity, 0.08);
+      }
+      if (this.bones?.leftShoulder) {
+        this.bones.leftShoulder.quaternion.slerp(scratchQuatIdentity, 0.08);
+      }
+      if (this.bones?.rightShoulder) {
+        this.bones.rightShoulder.quaternion.slerp(scratchQuatIdentity, 0.08);
       }
       for (const name in this.expressionState) {
         if (this.expressionState[name] > 0.005) {
