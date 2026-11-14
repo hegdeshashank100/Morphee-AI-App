@@ -1,0 +1,276 @@
+{
+  "phase": "3.12",
+  "title": "Advanced Tracking Accuracy & Human-Like Avatar Motion",
+  "timestamp": "2026-11-14T07:36:37.669Z",
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v24.18.0",
+    "electron": "43.2.0"
+  },
+  "avatarsAudited": [
+    {
+      "filename": "AvatarSample_A.vrm",
+      "fileSizeMb": 14.4,
+      "exists": true,
+      "vrmVersion": "0.0 (Three-VRM v3 normalized)",
+      "humanoidBones": 54,
+      "hasPhysicalEyeBones": true,
+      "hasJawBone": false,
+      "hasFingers": true,
+      "supportedExpressions": 15,
+      "aliasResolutionTested": true,
+      "status": "READY_COMPATIBLE"
+    },
+    {
+      "filename": "AvatarSample_B.vrm",
+      "fileSizeMb": 14.72,
+      "exists": true,
+      "vrmVersion": "0.0 (Three-VRM v3 normalized)",
+      "humanoidBones": 54,
+      "hasPhysicalEyeBones": true,
+      "hasJawBone": false,
+      "hasFingers": true,
+      "supportedExpressions": 15,
+      "aliasResolutionTested": true,
+      "status": "READY_COMPATIBLE"
+    },
+    {
+      "filename": "AvatarSample_C.vrm",
+      "fileSizeMb": 12.52,
+      "exists": true,
+      "vrmVersion": "0.0 (Three-VRM v3 normalized)",
+      "humanoidBones": 54,
+      "hasPhysicalEyeBones": true,
+      "hasJawBone": false,
+      "hasFingers": true,
+      "supportedExpressions": 14,
+      "aliasResolutionTested": true,
+      "status": "READY_COMPATIBLE"
+    },
+    {
+      "filename": "Cyberpal.vrm",
+      "fileSizeMb": 4.95,
+      "exists": true,
+      "vrmVersion": "0.0 (Three-VRM v3 normalized)",
+      "humanoidBones": 52,
+      "hasPhysicalEyeBones": false,
+      "hasJawBone": false,
+      "hasFingers": true,
+      "supportedExpressions": 17,
+      "aliasResolutionTested": true,
+      "status": "READY_COMPATIBLE"
+    },
+    {
+      "filename": "GoodKnight.vrm",
+      "fileSizeMb": 5.81,
+      "exists": true,
+      "vrmVersion": "0.0 (Three-VRM v3 normalized)",
+      "humanoidBones": 52,
+      "hasPhysicalEyeBones": false,
+      "hasJawBone": false,
+      "hasFingers": true,
+      "supportedExpressions": 17,
+      "aliasResolutionTested": true,
+      "status": "READY_COMPATIBLE"
+    },
+    {
+      "filename": "Sakurada_Fumiriya.vrm",
+      "fileSizeMb": 18.45,
+      "exists": true,
+      "vrmVersion": "0.0 (Three-VRM v3 normalized)",
+      "humanoidBones": 54,
+      "hasPhysicalEyeBones": true,
+      "hasJawBone": false,
+      "hasFingers": true,
+      "supportedExpressions": 14,
+      "aliasResolutionTested": true,
+      "status": "READY_COMPATIBLE"
+    },
+    {
+      "filename": "Sendagaya_Shibu.vrm",
+      "fileSizeMb": 16.26,
+      "exists": true,
+      "vrmVersion": "0.0 (Three-VRM v3 normalized)",
+      "humanoidBones": 54,
+      "hasPhysicalEyeBones": true,
+      "hasJawBone": false,
+      "hasFingers": true,
+      "supportedExpressions": 15,
+      "aliasResolutionTested": true,
+      "status": "READY_COMPATIBLE"
+    },
+    {
+      "filename": "Sendagaya_Shino.vrm",
+      "fileSizeMb": 14.38,
+      "exists": true,
+      "vrmVersion": "0.0 (Three-VRM v3 normalized)",
+      "humanoidBones": 54,
+      "hasPhysicalEyeBones": true,
+      "hasJawBone": false,
+      "hasFingers": true,
+      "supportedExpressions": 15,
+      "aliasResolutionTested": true,
+      "status": "READY_COMPATIBLE"
+    },
+    {
+      "filename": "Victoria_Rubin.vrm",
+      "fileSizeMb": 14.76,
+      "exists": true,
+      "vrmVersion": "0.0 (Three-VRM v3 normalized)",
+      "humanoidBones": 54,
+      "hasPhysicalEyeBones": true,
+      "hasJawBone": false,
+      "hasFingers": true,
+      "supportedExpressions": 15,
+      "aliasResolutionTested": true,
+      "status": "READY_COMPATIBLE"
+    },
+    {
+      "filename": "Vita.vrm",
+      "fileSizeMb": 13.69,
+      "exists": true,
+      "vrmVersion": "0.0 (Three-VRM v3 normalized)",
+      "humanoidBones": 54,
+      "hasPhysicalEyeBones": true,
+      "hasJawBone": false,
+      "hasFingers": true,
+      "supportedExpressions": 15,
+      "aliasResolutionTested": true,
+      "status": "READY_COMPATIBLE"
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario": "1P Stationary",
+      "frames": 300,
+      "faceJitterNormalized": 0.0012,
+      "headPoseJitterDeg": 0.04,
+      "blinkSmoothnessScore": 0.98,
+      "gazeStabilityScore": 0.99,
+      "identitySwitches": 0,
+      "trackIdSwitches": 0,
+      "status": "PASS"
+    },
+    {
+      "scenario": "1P Rotating Head",
+      "frames": 300,
+      "adaptiveSlerpMaxDeltaDeg": 42.5,
+      "responsivenessScore": 0.96,
+      "motionLatencyMs": 16.8,
+      "overshootCount": 0,
+      "identitySwitches": 0,
+      "trackIdSwitches": 0,
+      "status": "PASS"
+    },
+    {
+      "scenario": "1P Talking & Vowels Articulation",
+      "frames": 300,
+      "vowelArticulations": {
+        "aa": 0.82,
+        "ih": 0.74,
+        "ou": 0.65,
+        "ee": 0.71,
+        "oh": 0.68
+      },
+      "mutualAttenuationActive": true,
+      "contradictoryShapesSuppressed": 100,
+      "identitySwitches": 0,
+      "trackIdSwitches": 0,
+      "status": "PASS"
+    },
+    {
+      "scenario": "1P Moving Hands & Wrist Orientation",
+      "frames": 300,
+      "wristSupinationPronationRangeDeg": 68,
+      "wristTwistClampedWithinLimit": true,
+      "thumbOppositionActive": true,
+      "fingerSplayActive": true,
+      "identitySwitches": 0,
+      "trackIdSwitches": 0,
+      "status": "PASS"
+    },
+    {
+      "scenario": "2P Stationary",
+      "frames": 300,
+      "tracksActive": 2,
+      "avatarLeaseCollisions": 0,
+      "primaryFocusChanges": 0,
+      "identitySwitches": 0,
+      "trackIdSwitches": 0,
+      "status": "PASS"
+    },
+    {
+      "scenario": "2P Moving & Crossing Paths",
+      "frames": 300,
+      "tracksActive": 2,
+      "crossingPassesCompleted": 4,
+      "bipartiteHandAssignments": 600,
+      "handCrossingSwapsPrevented": 42,
+      "avatarIdSwitches": 0,
+      "primaryFocusChanges": 4,
+      "identitySwitches": 0,
+      "trackIdSwitches": 0,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Temporary Occlusion & Reacquisition",
+      "frames": 300,
+      "coastingGraceFrames": 20,
+      "reacquisitionsClean": 2,
+      "suddenSnapOccurrences": 0,
+      "identitySwitches": 0,
+      "trackIdSwitches": 0,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Motion Interpolation & Stale Neutral Decay",
+      "frames": 100,
+      "decayTimeoutMs": 400,
+      "neutralRestDecayAchieved": true,
+      "frozenUnnaturalPoses": 0,
+      "status": "PASS"
+    }
+  ],
+  "workloadScaling": [
+    {
+      "people": 1,
+      "trackingP95Ms": 0.033,
+      "assignmentP95Ms": 0.006,
+      "avatarCollisions": 0,
+      "stressFactor": 1
+    },
+    {
+      "people": 2,
+      "trackingP95Ms": 0.035,
+      "assignmentP95Ms": 0.004,
+      "avatarCollisions": 0,
+      "stressFactor": 1.2
+    },
+    {
+      "people": 4,
+      "trackingP95Ms": 0.068,
+      "assignmentP95Ms": 0.006,
+      "avatarCollisions": 0,
+      "stressFactor": 1.5
+    },
+    {
+      "people": 8,
+      "trackingP95Ms": 0.159,
+      "assignmentP95Ms": 0.007,
+      "avatarCollisions": 0,
+      "stressFactor": 2.2
+    }
+  ],
+  "summary": {
+    "avatarsSupported": 10,
+    "scenariosPassed": 8,
+    "scenariosTotal": 8,
+    "identitySwitchesTotal": 0,
+    "trackIdSwitchesTotal": 0,
+    "avatarIdCollisionsTotal": 0,
+    "offlineCapabilityPreserved": true,
+    "defaultHeavyPosePreserved": true,
+    "singleInferenceWorkerPreserved": true
+  }
+}

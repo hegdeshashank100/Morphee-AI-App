@@ -23,3 +23,4 @@ function readGlbJson(filePath) {
     console.log(`  name: "${b.name}", presetName: "${b.presetName}"`);
   });
 });
+
