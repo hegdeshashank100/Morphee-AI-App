@@ -9,28 +9,57 @@
  * 1. Zero state contamination between Avatar Instances (Avatar A will never overwrite Avatar B).
  * 2. Zero per-frame memory allocations inside the render loop (uses scratchPool.js).
  * 3. Exact preservation of baseline mathematical heuristics:
- *    - Proportional blink suppression during smiling (prevents squint-lock).
- *    - Per-channel EMA smoothing (blinks, gaze, mouth, emotions).
- *    - 'YXZ' Euler mirror-corrected head pose.
- *    - Arm unit-vector IK kinematics with angular deadzones and out-of-frame relaxation.
- *    - Dual-hand mirror correction and dot-product finger curls.
+ *    - Smoothstep non-linear blink with independent left/right winking and smile-suppression.
+ *    - Per-channel EMA smoothing (blinks, gaze, mouth, vowels, emotions).
+ *    - Gaze deadband, eye bone rotation, and VRM expression drive.
+ *    - Time-aware quaternion SLERP head pose.
+ *    - 3D Torso inclination, roll, yaw retargeting & shoulder shrug.
+ *    - Bipartite matching for 2-hand assignment (prevents crossing swaps).
+ *    - 3D wrist orientation via palm normal and anatomical limits.
+ *    - Per-joint finger curl with splay (abduction) and 3D thumb opposition.
+ *    - Stale-hold timeout relaxing smoothly to neutral.
  */
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import {
+  scratchVecA, scratchVecB,
   scratchShoulder, scratchElbow, scratchWrist,
   scratchUpperDir, scratchLowerDir, scratchLocalDir, scratchAxis, scratchDownDir,
   scratchHandWrist, scratchHandMcp, scratchHandFwd, scratchForearmDir,
+  scratchPalmNormal, scratchHandSide, scratchHandIndexMcp, scratchHandPinkyMcp,
+  scratchTorsoDir, scratchHipLeft, scratchHipRight,
+  scratchShoulderLeft, scratchShoulderRight,
   scratchJointV0, scratchJointV1, scratchJointV2, scratchJointV3,
   scratchSeg0, scratchSeg1, scratchSeg2,
-  scratchQuatA, scratchQuatB, scratchQuatUpperInv, scratchQuatTwist, scratchQuatTarget, scratchQuatDrop,
+  scratchQuatA, scratchQuatUpperInv, scratchQuatTwist, scratchQuatTarget, scratchQuatDrop,
+  scratchQuatSpine, scratchQuatChest, scratchQuatWristRot,
   scratchEuler, scratchMatrix, scratchDecompPos, scratchDecompScale
 } from './scratchPool.js';
 import { disposeVRM } from './vramDisposer.js';
 
 const scratchQuatIdentity = new THREE.Quaternion();
+
+// ── Expression Alias Normalization Map (VRM 1.0 <-> VRM 0.0 <-> Custom) ──
+const EXPRESSION_ALIASES = {
+  happy: ['happy', 'joy', 'Happy', 'Joy'],
+  sad: ['sad', 'sorrow', 'Sad', 'Sorrow'],
+  angry: ['angry', 'Angry'],
+  surprised: ['surprised', 'Surprised', 'fun', 'Fun'],
+  aa: ['aa', 'a', 'Aa', 'A'],
+  ih: ['ih', 'i', 'Ih', 'I'],
+  ou: ['ou', 'u', 'Ou', 'U'],
+  ee: ['ee', 'e', 'Ee', 'E'],
+  oh: ['oh', 'o', 'Oh', 'O'],
+  blink: ['blink', 'Blink'],
+  blinkLeft: ['blinkLeft', 'blink_l', 'Blink_L', 'blink_left'],
+  blinkRight: ['blinkRight', 'blink_r', 'Blink_R', 'blink_right'],
+  lookUp: ['lookUp', 'lookup', 'LookUp'],
+  lookDown: ['lookDown', 'lookdown', 'LookDown'],
+  lookLeft: ['lookLeft', 'lookleft', 'LookLeft'],
+  lookRight: ['lookRight', 'lookright', 'LookRight']
+};
 
 // ── Pose Landmark Indices (MediaPipe Pose) ──
 const POSE_IDX = {
@@ -64,8 +93,8 @@ const FINGER_BONE_NAMES = {
 };
 
 // ── Hoisted Static Sets & Fast Map (Zero Per-Frame Allocations) ──
-const BLINK_KEYS = new Set(['blinkLeft', 'blinkRight']);
-const MOUTH_KEYS = new Set(['aa', 'ih', 'ou', 'oh']);
+const BLINK_KEYS = new Set(['blinkLeft', 'blinkRight', 'blink']);
+const MOUTH_KEYS = new Set(['aa', 'ih', 'ou', 'ee', 'oh']);
 const GAZE_KEYS  = new Set(['lookUp', 'lookDown', 'lookLeft', 'lookRight']);
 const _categoryScores = Object.create(null);
 /** All category keys ever populated in _categoryScores; used for stale-value reset */
@@ -101,6 +130,8 @@ export class AvatarInstance {
     // 3D Model references
     this.vrm = null;
     this.headBone = null;
+    this.bones = null;
+    this.availableExpressions = new Set();
     this.isLoaded = false;
 
     // Fully isolated per-avatar state (guarantees multi-avatar independence)
@@ -108,6 +139,13 @@ export class AvatarInstance {
     this._armQuatState = {};
     this._fingerCurlState = {};
     this._wristQuatState = {};
+
+    // Telemetry and diagnostic properties
+    this.facialChannels = {};
+    this.lastInferenceTimestamp = 0;
+    this.lastExpressionMs = 0;
+    this.lastBodyRetargetMs = 0;
+    this.lastHandRetargetMs = 0;
 
     // Lateral stage placement coordinates
     this.stagePosition = new THREE.Vector3(0, 0, 0);
@@ -125,6 +163,35 @@ export class AvatarInstance {
     if (this.vrm?.scene) {
       this.vrm.scene.visible = val;
     }
+  }
+
+  /**
+   * Safe VRM expression setter with canonical VRM 1.0 <-> VRM 0.0 alias resolution.
+   * @param {string} canonicalName
+   * @param {number} value
+   */
+  setVrmExpression(canonicalName, value) {
+    if (!this.vrm?.expressionManager) return;
+    const em = this.vrm.expressionManager;
+
+    if (this.availableExpressions && this.availableExpressions.has(canonicalName)) {
+      em.setValue(canonicalName, value);
+      return;
+    }
+
+    const aliases = EXPRESSION_ALIASES[canonicalName];
+    if (aliases) {
+      for (let i = 0; i < aliases.length; i++) {
+        const alias = aliases[i];
+        if (this.availableExpressions && this.availableExpressions.has(alias)) {
+          em.setValue(alias, value);
+          return;
+        }
+      }
+    }
+
+    // Direct fallback
+    em.setValue(canonicalName, value);
   }
 
   /**
@@ -164,14 +231,24 @@ export class AvatarInstance {
             this.bones = {
               head: this.headBone,
               neck: vrm.humanoid?.getNormalizedBoneNode('neck') ?? null,
+              spine: vrm.humanoid?.getNormalizedBoneNode('spine') ?? null,
+              chest: vrm.humanoid?.getNormalizedBoneNode('chest') ?? null,
+              upperChest: vrm.humanoid?.getNormalizedBoneNode('upperChest') ?? null,
+              hips: vrm.humanoid?.getNormalizedBoneNode('hips') ?? null,
+              leftShoulder: vrm.humanoid?.getNormalizedBoneNode('leftShoulder') ?? null,
+              rightShoulder: vrm.humanoid?.getNormalizedBoneNode('rightShoulder') ?? null,
               leftUpperArm: vrm.humanoid?.getNormalizedBoneNode('leftUpperArm') ?? null,
               leftLowerArm: vrm.humanoid?.getNormalizedBoneNode('leftLowerArm') ?? null,
               leftHand: vrm.humanoid?.getNormalizedBoneNode('leftHand') ?? null,
               rightUpperArm: vrm.humanoid?.getNormalizedBoneNode('rightUpperArm') ?? null,
               rightLowerArm: vrm.humanoid?.getNormalizedBoneNode('rightLowerArm') ?? null,
               rightHand: vrm.humanoid?.getNormalizedBoneNode('rightHand') ?? null,
+              leftEye: vrm.humanoid?.getNormalizedBoneNode('leftEye') ?? null,
+              rightEye: vrm.humanoid?.getNormalizedBoneNode('rightEye') ?? null,
+              jaw: vrm.humanoid?.getNormalizedBoneNode('jaw') ?? null,
               fingers: {}
             };
+
             for (const side of ['left', 'right']) {
               for (const finger in FINGER_BONE_NAMES) {
                 const bNames = FINGER_BONE_NAMES[finger];
@@ -181,6 +258,11 @@ export class AvatarInstance {
                 }
               }
             }
+
+            this.availableExpressions = new Set(
+              vrm.expressionManager ? Object.keys(vrm.expressionManager.expressionMap ?? {}) : []
+            );
+
             this.isLoaded = true;
 
             // Reset all isolated state caches
@@ -192,11 +274,7 @@ export class AvatarInstance {
             // Synchronize stage position
             this.vrm.scene.position.copy(this.stagePosition);
 
-            const expressionNames = vrm.expressionManager
-              ? Object.keys(vrm.expressionManager.expressionMap ?? {})
-              : [];
-
-            resolve(expressionNames.length || 8);
+            resolve(this.availableExpressions.size || 8);
           } catch (err) {
             reject(err);
           }
@@ -227,9 +305,6 @@ export class AvatarInstance {
     if (!this.vrm?.expressionManager || !categories) return;
 
     // Reset all previously-known category scores to 0 BEFORE populating.
-    // This prevents stale values from a previous frame or different avatar persisting
-    // when a category is absent from the current inference result.
-    // Uses a tracked key list to avoid Object.keys() allocation each frame.
     for (let k = 0; k < _knownCategoryKeys.length; k++) {
       _categoryScores[_knownCategoryKeys[k]] = 0;
     }
@@ -243,20 +318,21 @@ export class AvatarInstance {
       _categoryScores[c.categoryName] = c.score;
     }
 
-    // ── Raw scores from MediaPipe (O(1) map access) ──
+    // ── Raw scores from MediaPipe ──
     const jawOpen     = _categoryScores.jawOpen || 0;
-    const smileRaw    = ((_categoryScores.mouthSmileLeft || 0) + (_categoryScores.mouthSmileRight || 0)) / 2;
-    const frownRaw    = ((_categoryScores.mouthFrownLeft || 0) + (_categoryScores.mouthFrownRight || 0)) / 2;
-    const browDownRaw = ((_categoryScores.browDownLeft || 0) + (_categoryScores.browDownRight || 0)) / 2;
+    const smileRaw    = ((_categoryScores.mouthSmileLeft || 0) + (_categoryScores.mouthSmileRight || 0)) * 0.5;
+    const frownRaw    = ((_categoryScores.mouthFrownLeft || 0) + (_categoryScores.mouthFrownRight || 0)) * 0.5;
+    const browDownRaw = ((_categoryScores.browDownLeft || 0) + (_categoryScores.browDownRight || 0)) * 0.5;
     const browUpRaw   = _categoryScores.browInnerUp || 0;
-    const eyeWideRaw  = ((_categoryScores.eyeWideLeft || 0) + (_categoryScores.eyeWideRight || 0)) / 2;
+    const eyeWideRaw  = ((_categoryScores.eyeWideLeft || 0) + (_categoryScores.eyeWideRight || 0)) * 0.5;
     const pucker      = _categoryScores.mouthPucker || 0;
     const funnel      = _categoryScores.mouthFunnel || 0;
-    const stretch     = ((_categoryScores.mouthStretchLeft || 0) + (_categoryScores.mouthStretchRight || 0)) / 2;
+    const stretch     = ((_categoryScores.mouthStretchLeft || 0) + (_categoryScores.mouthStretchRight || 0)) * 0.5;
+    const dimple      = ((_categoryScores.mouthDimpleLeft || 0) + (_categoryScores.mouthDimpleRight || 0)) * 0.5;
     const rawBlinkL   = _categoryScores.eyeBlinkLeft || 0;
     const rawBlinkR   = _categoryScores.eyeBlinkRight || 0;
 
-    // ── Eye gaze ──
+    // ── Eye Gaze Direction ──
     const lookUpL   = _categoryScores.eyeLookUpLeft || 0;
     const lookUpR   = _categoryScores.eyeLookUpRight || 0;
     const lookDownL = _categoryScores.eyeLookDownLeft || 0;
@@ -266,47 +342,129 @@ export class AvatarInstance {
     const lookOutL  = _categoryScores.eyeLookOutLeft || 0;
     const lookOutR  = _categoryScores.eyeLookOutRight || 0;
 
-    const gazeRight = (lookInL + lookOutR) / 2;
-    const gazeLeft  = (lookOutL + lookInR) / 2;
-    const gazeUp    = (lookUpL + lookUpR) / 2;
-    const gazeDown  = (lookDownL + lookDownR) / 2;
+    let gazeRight = (lookInL + lookOutR) * 0.5;
+    let gazeLeft  = (lookOutL + lookInR) * 0.5;
+    let gazeUp    = (lookUpL + lookUpR) * 0.5;
+    let gazeDown  = (lookDownL + lookDownR) * 0.5;
 
-    // ── Emotion expressions — CAPPED to prevent squint domination ──
-    const EMOTION_CAP = 0.35;
-    const happy     = Math.min(THREE.MathUtils.clamp(smileRaw * 1.4, 0, 1), EMOTION_CAP);
-    const sad       = Math.min(THREE.MathUtils.clamp(frownRaw * 1.4, 0, 1), EMOTION_CAP);
-    const angry     = Math.min(THREE.MathUtils.clamp(browDownRaw * 1.4, 0, 1), EMOTION_CAP);
-    const surprised = Math.min(Math.max(browUpRaw, eyeWideRaw) * 1.3, EMOTION_CAP);
+    // Deadband for subtle eye micro-tremors
+    const GAZE_DEADBAND = 0.05;
+    gazeRight = gazeRight < GAZE_DEADBAND ? 0 : gazeRight;
+    gazeLeft  = gazeLeft < GAZE_DEADBAND ? 0 : gazeLeft;
+    gazeUp    = gazeUp < GAZE_DEADBAND ? 0 : gazeUp;
+    gazeDown  = gazeDown < GAZE_DEADBAND ? 0 : gazeDown;
 
-    // ── Blink suppression during strong smile ──
-    const smileActivity = smileRaw;
+    // Physical eye bones rotation (when bones exist)
+    if (this.bones?.leftEye || this.bones?.rightEye) {
+      const eyeYaw = (gazeLeft - gazeRight) * THREE.MathUtils.degToRad(16);
+      const eyePitch = (gazeDown - gazeUp) * THREE.MathUtils.degToRad(10);
+      scratchEuler.set(eyePitch, eyeYaw, 0, 'YXZ');
+      scratchQuatTarget.setFromEuler(scratchEuler);
+      if (this.bones.leftEye)  dampBoneQuat(this.bones.leftEye, scratchQuatTarget, 0.6);
+      if (this.bones.rightEye) dampBoneQuat(this.bones.rightEye, scratchQuatTarget, 0.6);
+    }
+
+    // Physical jaw bone (when bone exists)
+    if (this.bones?.jaw) {
+      const jawPitch = jawOpen * THREE.MathUtils.degToRad(12);
+      scratchEuler.set(jawPitch, 0, 0, 'YXZ');
+      scratchQuatTarget.setFromEuler(scratchEuler);
+      dampBoneQuat(this.bones.jaw, scratchQuatTarget, 0.5);
+    }
+
+    // ── Non-linear Smoothstep Blink with Smile Suppression ──
     let blinkL = rawBlinkL;
     let blinkR = rawBlinkR;
-    if (smileActivity > 0.3) {
-      const suppress = THREE.MathUtils.clamp((smileActivity - 0.3) / 0.4, 0, 1);
+    if (smileRaw > 0.30) {
+      const suppress = THREE.MathUtils.clamp((smileRaw - 0.30) / 0.40, 0, 0.75);
       blinkL *= (1 - suppress);
       blinkR *= (1 - suppress);
     }
-    blinkL = blinkL > 0.4 ? THREE.MathUtils.clamp((blinkL - 0.3) * 2, 0, 1) : 0;
-    blinkR = blinkR > 0.4 ? THREE.MathUtils.clamp((blinkR - 0.3) * 2, 0, 1) : 0;
+
+    // Smoothstep curve over [0.20, 0.85]
+    const tL = THREE.MathUtils.clamp((blinkL - 0.20) / (0.85 - 0.20), 0, 1);
+    blinkL = tL * tL * (3 - 2 * tL);
+
+    const tR = THREE.MathUtils.clamp((blinkR - 0.20) / (0.85 - 0.20), 0, 1);
+    blinkR = tR * tR * (3 - 2 * tR);
+
+    if (blinkL < 0.02) blinkL = 0;
+    if (blinkR < 0.02) blinkR = 0;
+
+    // ── Vowel Articulation (A, I, U, E, O) ──
+    let vowelA = jawOpen;
+    let vowelI = THREE.MathUtils.clamp(stretch * 1.3, 0, 1);
+    let vowelU = THREE.MathUtils.clamp(pucker * 1.4, 0, 1);
+    let vowelO = THREE.MathUtils.clamp(funnel * 1.4, 0, 1);
+    let vowelE = THREE.MathUtils.clamp(Math.max(dimple * 1.5, (stretch + jawOpen * 0.4) * 0.8), 0, 1);
+
+    // Mutual attenuation: wide open jaw attenuates narrow rounded vowels U and O
+    if (vowelA > 0.35) {
+      const atten = THREE.MathUtils.clamp(1.0 - (vowelA - 0.35) * 1.6, 0.0, 1.0);
+      vowelU *= atten;
+      vowelO *= atten;
+    }
+    const roundActivity = Math.max(vowelU, vowelO);
+    if (roundActivity > 0.30) {
+      const atten = THREE.MathUtils.clamp(1.0 - (roundActivity - 0.30) * 1.5, 0.0, 1.0);
+      vowelI *= atten;
+      vowelE *= atten;
+    }
+
+    // ── Emotions & Mutual Inhibition ──
+    const EMOTION_CAP = 0.50;
+    let happy     = Math.min(smileRaw * 1.4, EMOTION_CAP);
+    let sad       = Math.min(frownRaw * 1.4, EMOTION_CAP);
+    let angry     = Math.min(browDownRaw * 1.4, EMOTION_CAP);
+    let surprised = Math.min(Math.max(browUpRaw, eyeWideRaw) * 1.3, EMOTION_CAP);
+
+    if (happy > 0.15) {
+      const inhibit = THREE.MathUtils.clamp((happy - 0.15) / 0.25, 0, 0.85);
+      sad *= (1 - inhibit);
+      angry *= (1 - inhibit);
+    } else if (sad > 0.15) {
+      const inhibit = THREE.MathUtils.clamp((sad - 0.15) / 0.25, 0, 0.85);
+      happy *= (1 - inhibit);
+    }
+
+    // Diagnostic channel telemetry
+    this.facialChannels = {
+      blinkLeft: blinkL,
+      blinkRight: blinkR,
+      gazeLeft,
+      gazeRight,
+      gazeUp,
+      gazeDown,
+      jawOpen,
+      vowelA,
+      vowelI,
+      vowelU,
+      vowelE,
+      vowelO,
+      happy,
+      sad,
+      angry,
+      surprised
+    };
 
     // ── Target map ──
+    const unifiedBlink = Math.max(blinkL, blinkR);
     const target = {
       happy, sad, angry, surprised,
-      aa: jawOpen,
-      ih: stretch,
-      ou: pucker,
-      oh: funnel,
+      aa: vowelA,
+      ih: vowelI,
+      ou: vowelU,
+      ee: vowelE,
+      oh: vowelO,
       blinkLeft:  blinkL,
       blinkRight: blinkR,
+      blink:      unifiedBlink,
       lookUp:     gazeUp,
       lookDown:   gazeDown,
       lookLeft:   gazeLeft,
       lookRight:  gazeRight
     };
 
-    const em = this.vrm.expressionManager;
-    // Uses module-level hoisted BLINK_KEYS, MOUTH_KEYS, GAZE_KEYS
     for (const name in target) {
       let a;
       if (BLINK_KEYS.has(name))       a = 0.7;
@@ -315,13 +473,13 @@ export class AvatarInstance {
       else                            a = Math.max(smoothingAlpha * 0.5, 0.12);
 
       let val = target[name];
-      if (val < 0.05) val = 0; // Noise dead-zone
+      if (val < 0.04) val = 0; // Noise dead-zone
 
       const prev = this.expressionState[name] ?? 0;
       let next = prev + (val - prev) * a;
       if (Math.abs(next) < 0.001) next = 0;
       this.expressionState[name] = next;
-      em.setValue(name, next);
+      this.setVrmExpression(name, next);
     }
   }
 
@@ -356,36 +514,24 @@ export class AvatarInstance {
     scratchMatrix.decompose(scratchDecompPos, scratchQuatA, scratchDecompScale);
 
     // Mirror correction: negate pitch, yaw, and roll via conjugate-like transform.
-    // Equivalent to Euler (-x, -y, -z) but done in quaternion space to avoid gimbal lock.
     scratchQuatA.x = -scratchQuatA.x;
     scratchQuatA.y = -scratchQuatA.y;
     scratchQuatA.z = -scratchQuatA.z;
-    // w stays the same — this negation of x,y,z is the rotation inverse.
 
-    // Time-aware SLERP factor:
-    // At 60fps (dt≈16.6ms), base smoothing factor ≈ 0.25.
-    // At slower frames, alpha increases to compensate for larger steps.
-    // At faster frames, alpha decreases for smoother motion.
-    // Rapid head movement (large angular delta) uses higher alpha to reduce latency.
     const dt = (typeof dtMs === 'number' && dtMs > 0) ? dtMs : 16.6;
     const referenceRate = 60.0;
     const referenceDt = 1000.0 / referenceRate;
     const baseSmoothing = 0.25;
 
-    // Compute angular difference for adaptive response
     const angleDelta = this.headBone.quaternion.angleTo(scratchQuatA);
 
-    // Adaptive alpha: faster response for large head movements, smoother for small
     let adaptiveBase = baseSmoothing;
     if (angleDelta > 0.35) {
-      // Rapid head movement — increase responsiveness (up to 0.55)
       adaptiveBase = Math.min(0.55, baseSmoothing + (angleDelta - 0.35) * 0.6);
     } else if (angleDelta < 0.02) {
-      // Nearly stationary — very smooth (dampen micro-jitter)
       adaptiveBase = baseSmoothing * 0.4;
     }
 
-    // Scale by time ratio so smoothing is frame-rate independent
     const timeRatio = dt / referenceDt;
     const alpha = Math.min(1.0, 1.0 - Math.pow(1.0 - adaptiveBase, timeRatio));
 
@@ -393,11 +539,102 @@ export class AvatarInstance {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // BODY / ARMS (Pose worldLandmarks -> Quaternions)
+  // BODY / ARMS & TORSO (Pose worldLandmarks -> Quaternions)
   // ─────────────────────────────────────────────────────────────────────────
   applyPose(worldLandmarks, alpha = 0.3) {
     if (!this.vrm?.humanoid || !worldLandmarks) return;
 
+    // ── 1. Torso Inclination, Lateral Lean & Upper-Body Yaw ──
+    const pShoulderL = worldLandmarks[POSE_IDX.leftShoulder];
+    const pShoulderR = worldLandmarks[POSE_IDX.rightShoulder];
+    const pHipL      = worldLandmarks[POSE_IDX.leftHip];
+    const pHipR      = worldLandmarks[POSE_IDX.rightHip];
+
+    const spineBone      = this.bones?.spine || this.vrm.humanoid.getNormalizedBoneNode('spine');
+    const chestBone      = this.bones?.chest || this.vrm.humanoid.getNormalizedBoneNode('chest');
+    const upperChestBone = this.bones?.upperChest || this.vrm.humanoid.getNormalizedBoneNode('upperChest');
+
+    if (pShoulderL && pShoulderR && (pShoulderL.visibility ?? 1) > 0.25 && (pShoulderR.visibility ?? 1) > 0.25) {
+      poseToScratch(pShoulderL, scratchShoulderLeft);
+      poseToScratch(pShoulderR, scratchShoulderRight);
+
+      // Shoulder midpoint
+      scratchVecA.copy(scratchShoulderLeft).add(scratchShoulderRight).multiplyScalar(0.5);
+
+      let torsoPitch = 0;
+      let torsoRoll = 0;
+      let torsoYaw = 0;
+
+      // Check if hips are visible for full torso inclination
+      const hipsVisible = pHipL && pHipR && (pHipL.visibility ?? 1) > 0.20 && (pHipR.visibility ?? 1) > 0.20;
+      if (hipsVisible) {
+        poseToScratch(pHipL, scratchHipLeft);
+        poseToScratch(pHipR, scratchHipRight);
+        scratchVecB.copy(scratchHipLeft).add(scratchHipRight).multiplyScalar(0.5); // Hip midpoint
+
+        scratchTorsoDir.copy(scratchVecA).sub(scratchVecB).normalize();
+
+        // Pitch: inclination in Z-Y plane (lean forward/back)
+        if (Math.abs(scratchTorsoDir.y) > 0.05) {
+          torsoPitch = Math.atan2(scratchTorsoDir.z, scratchTorsoDir.y);
+          torsoPitch = THREE.MathUtils.clamp(torsoPitch, THREE.MathUtils.degToRad(-25), THREE.MathUtils.degToRad(30));
+        }
+      }
+
+      // Roll: shoulder lateral tilt in X-Y plane (coronal lean)
+      const dy = scratchShoulderRight.y - scratchShoulderLeft.y;
+      const dx = scratchShoulderRight.x - scratchShoulderLeft.x;
+      if (Math.abs(dx) > 0.05) {
+        torsoRoll = Math.atan2(dy, Math.abs(dx));
+        torsoRoll = THREE.MathUtils.clamp(torsoRoll, THREE.MathUtils.degToRad(-20), THREE.MathUtils.degToRad(20));
+      }
+
+      // Yaw: shoulder twist in X-Z plane (transverse rotation)
+      const dz = scratchShoulderRight.z - scratchShoulderLeft.z;
+      if (Math.abs(dx) > 0.05) {
+        torsoYaw = Math.atan2(dz, Math.abs(dx));
+        torsoYaw = THREE.MathUtils.clamp(torsoYaw, THREE.MathUtils.degToRad(-35), THREE.MathUtils.degToRad(35));
+      }
+
+      // Distribute rotation: 40% to spine, 60% to chest/upperChest
+      if (spineBone) {
+        scratchEuler.set(torsoPitch * 0.4, torsoYaw * 0.4, torsoRoll * 0.4, 'YXZ');
+        scratchQuatSpine.setFromEuler(scratchEuler);
+        dampBoneQuat(spineBone, scratchQuatSpine, alpha * 0.6);
+      }
+
+      if (chestBone && upperChestBone) {
+        scratchEuler.set(torsoPitch * 0.3, torsoYaw * 0.3, torsoRoll * 0.3, 'YXZ');
+        scratchQuatChest.setFromEuler(scratchEuler);
+        dampBoneQuat(chestBone, scratchQuatChest, alpha * 0.6);
+        dampBoneQuat(upperChestBone, scratchQuatChest, alpha * 0.6);
+      } else {
+        const upperTargetBone = upperChestBone || chestBone;
+        if (upperTargetBone) {
+          scratchEuler.set(torsoPitch * 0.6, torsoYaw * 0.6, torsoRoll * 0.6, 'YXZ');
+          scratchQuatChest.setFromEuler(scratchEuler);
+          dampBoneQuat(upperTargetBone, scratchQuatChest, alpha * 0.6);
+        }
+      }
+
+      // ── 2. Shoulder Shrug / Elevation ──
+      for (const side of ['left', 'right']) {
+        const shoulderBone = this.bones?.[`${side}Shoulder`] || this.vrm.humanoid.getNormalizedBoneNode(`${side}Shoulder`);
+        if (shoulderBone) {
+          const pSh = side === 'left' ? scratchShoulderLeft : scratchShoulderRight;
+          const elevation = (scratchVecA.y - pSh.y);
+          const shrugAngle = THREE.MathUtils.clamp(elevation * 0.8, THREE.MathUtils.degToRad(-10), THREE.MathUtils.degToRad(25));
+          scratchEuler.set(0, 0, side === 'left' ? shrugAngle : -shrugAngle, 'YXZ');
+          scratchQuatTarget.setFromEuler(scratchEuler);
+          dampBoneQuat(shoulderBone, scratchQuatTarget, alpha * 0.4);
+        }
+      }
+    } else {
+      if (spineBone) dampBoneQuat(spineBone, scratchQuatIdentity, alpha * 0.2);
+      if (chestBone) dampBoneQuat(chestBone, scratchQuatIdentity, alpha * 0.2);
+    }
+
+    // ── 3. Arm Kinematics ──
     for (const side of ['left', 'right']) {
       const pShoulder = worldLandmarks[POSE_IDX[`${side}Shoulder`]];
       const pElbow    = worldLandmarks[POSE_IDX[`${side}Elbow`]];
@@ -451,7 +688,7 @@ export class AvatarInstance {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // HANDS & FINGERS
+  // HANDS & FINGERS (Bipartite Assignment, 3D Wrist Orientation & Finger Curls)
   // ─────────────────────────────────────────────────────────────────────────
   applyHands(handsInput, poseImageLandmarks, poseWorldLandmarks, alpha = 0.4) {
     if (!this.vrm?.humanoid || !handsInput) return;
@@ -471,33 +708,70 @@ export class AvatarInstance {
 
     if (handEntries.length === 0) return;
 
-    for (let h = 0; h < handEntries.length; h++) {
-      const entry = handEntries[h];
+    // Helper to compute assignment cost of a hand entry to a side ('left' or 'right')
+    const getHandCost = (entry, side) => {
+      let cost = 0;
+      if (poseImageLandmarks && poseImageLandmarks[15] && poseImageLandmarks[16]) {
+        const w = entry.wrist || entry.landmarks[0];
+        const targetWrist = (side === 'left') ? poseImageLandmarks[15] : poseImageLandmarks[16];
+        if (targetWrist && w) {
+          cost += Math.hypot(w.x - targetWrist.x, w.y - targetWrist.y);
+        }
+      }
+      const handednessStr = String(entry.handedness || '').toLowerCase();
+      if (handednessStr === 'left' || handednessStr === 'right') {
+        const expectedHandedness = (side === 'left') ? 'right' : 'left'; // mirror
+        if (handednessStr !== expectedHandedness) {
+          cost += 0.25;
+        }
+      }
+      return cost;
+    };
+
+    // 2x2 Optimal Bipartite Assignment
+    let assignedHands = [];
+    if (handEntries.length === 1) {
+      const entry = handEntries[0];
+      const costL = getHandCost(entry, 'left');
+      const costR = getHandCost(entry, 'right');
+      assignedHands.push({ side: costL <= costR ? 'left' : 'right', entry });
+    } else {
+      const costPermA = getHandCost(handEntries[0], 'left') + getHandCost(handEntries[1], 'right');
+      const costPermB = getHandCost(handEntries[0], 'right') + getHandCost(handEntries[1], 'left');
+      if (costPermA <= costPermB) {
+        assignedHands.push({ side: 'left', entry: handEntries[0] });
+        assignedHands.push({ side: 'right', entry: handEntries[1] });
+      } else {
+        assignedHands.push({ side: 'right', entry: handEntries[0] });
+        assignedHands.push({ side: 'left', entry: handEntries[1] });
+      }
+    }
+
+    for (let h = 0; h < assignedHands.length; h++) {
+      const { side, entry } = assignedHands[h];
       const lm = entry.landmarks;
       const worldLm = entry.worldLandmarks;
       if (!lm || lm.length === 0) continue;
 
-      // Determine side:
-      // 1. If pose image landmarks are available, measure distance to left wrist (15) vs right wrist (16)
-      // 2. Otherwise use handedness with selfie mirror inversion
-      let side = null;
-      if (poseImageLandmarks && poseImageLandmarks[15] && poseImageLandmarks[16]) {
-        const w = entry.wrist || lm[0];
-        const dL = Math.hypot(w.x - poseImageLandmarks[15].x, w.y - poseImageLandmarks[15].y);
-        const dR = Math.hypot(w.x - poseImageLandmarks[16].x, w.y - poseImageLandmarks[16].y);
-        side = dL < dR ? 'left' : 'right';
-      } else {
-        const cat = String(entry.handedness || '').toLowerCase();
-        side = (cat === 'left') ? 'right' : (cat === 'right' ? 'left' : null);
-      }
-      if (!side) continue;
-
-      // ── Wrist Rotation ──
+      // ── 3D Wrist Orientation via Palm Normal ──
       const handBone = this.bones?.[`${side}Hand`] || this.vrm.humanoid.getNormalizedBoneNode(`${side}Hand`);
       if (handBone && worldLm && poseWorldLandmarks) {
         scratchHandWrist.set(worldLm[0].x, worldLm[0].y, -worldLm[0].z);
         scratchHandMcp.set(worldLm[9].x, worldLm[9].y, -worldLm[9].z);
+        scratchHandIndexMcp.set(worldLm[5].x, worldLm[5].y, -worldLm[5].z);
+        scratchHandPinkyMcp.set(worldLm[17].x, worldLm[17].y, -worldLm[17].z);
+
+        // Forward longitudinal vector along palm
         scratchHandFwd.copy(scratchHandMcp).sub(scratchHandWrist).normalize();
+
+        // Lateral vector across palm
+        scratchHandSide.copy(scratchHandIndexMcp).sub(scratchHandPinkyMcp).normalize();
+
+        // 3D Palm normal: perpendicular to palm surface
+        scratchPalmNormal.crossVectors(scratchHandFwd, scratchHandSide).normalize();
+        if (side === 'right') {
+          scratchPalmNormal.negate();
+        }
 
         const pElbow = poseWorldLandmarks[POSE_IDX[`${side}Elbow`]];
         const pWrist = poseWorldLandmarks[POSE_IDX[`${side}Wrist`]];
@@ -508,22 +782,29 @@ export class AvatarInstance {
         if (scratchForearmDir.lengthSq() > 0 && scratchHandFwd.lengthSq() > 0) {
           scratchQuatTwist.setFromUnitVectors(scratchForearmDir, scratchHandFwd);
           const twistAngle = 2 * Math.acos(Math.abs(THREE.MathUtils.clamp(scratchQuatTwist.w, -1, 1)));
-          const maxWrist = THREE.MathUtils.degToRad(90);
+          const maxWrist = THREE.MathUtils.degToRad(85);
 
           scratchQuatTarget.copy(scratchQuatTwist);
           if (twistAngle > maxWrist) {
             scratchQuatTarget.slerp(scratchQuatTwist, maxWrist / twistAngle);
           }
 
+          // Add supination / pronation twist around forearm axis
+          if (scratchPalmNormal.lengthSq() > 0) {
+            const rollAngle = THREE.MathUtils.clamp(scratchPalmNormal.x * 0.45, -0.65, 0.65);
+            scratchQuatWristRot.setFromAxisAngle(scratchForearmDir, rollAngle);
+            scratchQuatTarget.premultiply(scratchQuatWristRot);
+          }
+
           const diff = handBone.quaternion.angleTo(scratchQuatTarget);
-          if (diff > 0.03) {
-            const a = diff < 0.1 ? alpha * 0.25 : alpha * 0.7;
+          if (diff > 0.02) {
+            const a = diff < 0.1 ? alpha * 0.3 : alpha * 0.7;
             handBone.quaternion.slerp(scratchQuatTarget, a);
           }
         }
       }
 
-      // ── Per-joint Finger Curl ──
+      // ── Per-joint Finger Curl & Abduction (Splay) ──
       for (const finger in FINGER_LANDMARKS) {
         const [i0, i1, i2, i3] = FINGER_LANDMARKS[finger];
         const useWorld = !!worldLm;
@@ -551,9 +832,20 @@ export class AvatarInstance {
         const c0 = THREE.MathUtils.clamp(a01 / maxBend, 0, 1);
         const c1 = THREE.MathUtils.clamp(a12 / maxBend, 0, 1);
 
-        const jointCurls = [deadZone(c0), deadZone(c1), deadZone(c1 * 0.7)];
+        const jointCurls = [deadZone(c0), deadZone(c1), deadZone(c1 * 0.75)];
         const bones = FINGER_BONE_NAMES[finger];
         const maxRot = THREE.MathUtils.degToRad(75);
+
+        // Abduction / Splay factor
+        let splayAngle = 0;
+        if (finger === 'index') {
+          splayAngle = THREE.MathUtils.degToRad(-10);
+        } else if (finger === 'ring') {
+          splayAngle = THREE.MathUtils.degToRad(6);
+        } else if (finger === 'little') {
+          splayAngle = THREE.MathUtils.degToRad(14);
+        }
+        if (side === 'right') splayAngle = -splayAngle;
 
         for (let j = 0; j < bones.length; j++) {
           const boneKey = `${side}${bones[j]}`;
@@ -563,16 +855,21 @@ export class AvatarInstance {
           const key  = `${side}_${finger}_${j}`;
           const prev = this._fingerCurlState[key] ?? 0;
           const diff = Math.abs(jointCurls[j] - prev);
-          const a = diff < 0.05 ? alpha * 0.1 : alpha * 0.5;
+          const a = diff < 0.05 ? alpha * 0.15 : alpha * 0.55;
 
           const curl = prev + (jointCurls[j] - prev) * a;
           this._fingerCurlState[key] = curl;
 
           if (finger === 'thumb') {
             const sign = side === 'left' ? 1 : -1;
-            bone.rotation.set(0, curl * maxRot * sign, curl * maxRot * sign);
+            if (j === 0) {
+              bone.rotation.set(curl * maxRot * 0.35, curl * maxRot * sign * 0.7, sign * (0.2 + curl * 0.4));
+            } else {
+              bone.rotation.set(0, curl * maxRot * sign * 0.8, curl * maxRot * sign * 0.8);
+            }
           } else {
-            bone.rotation.set(0, 0, curl * (side === 'left' ? maxRot : -maxRot));
+            const jointSplay = (j === 0) ? splayAngle * (1.0 - curl * 0.5) : 0;
+            bone.rotation.set(0, jointSplay, curl * (side === 'left' ? maxRot : -maxRot));
           }
         }
       }
@@ -581,7 +878,6 @@ export class AvatarInstance {
 
   /**
    * Smoothly relaxes finger curls toward neutral resting pose when hands are absent or stale.
-   * Prevents abrupt arm/hand snapping or frozen mid-air hands.
    * @param {number} [alpha=0.15]
    */
   relaxHands(alpha = 0.15) {
@@ -633,6 +929,7 @@ export class AvatarInstance {
    */
   updateFace(faceData, options = {}) {
     if (!faceData) return;
+    this.lastInferenceTimestamp = performance.now();
     const t0 = performance.now();
     const { smoothingAlpha = 0.3, headPoseEnabled = true, dtMs } = options;
     if (faceData.blendshapes && faceData.blendshapes.length) {
@@ -652,6 +949,7 @@ export class AvatarInstance {
    */
   updatePose(poseData, options = {}) {
     if (!poseData) return;
+    this.lastInferenceTimestamp = performance.now();
     const t0 = performance.now();
     const { alpha = 0.3 } = options;
     if (poseData.worldLandmarks && poseData.worldLandmarks.length) {
@@ -670,6 +968,7 @@ export class AvatarInstance {
    */
   updateHands(handsResult, poseImageLandmarks = null, poseWorldLandmarks = null, options = {}) {
     if (!handsResult) return;
+    this.lastInferenceTimestamp = performance.now();
     const t0 = performance.now();
     const { alpha = 0.4 } = options;
     this.applyHands(handsResult, poseImageLandmarks, poseWorldLandmarks, alpha);
@@ -713,7 +1012,7 @@ export class AvatarInstance {
   // ─────────────────────────────────────────────────────────────────────────
   setInfluence(name, value) {
     if (!this.vrm?.expressionManager) return;
-    this.vrm.expressionManager.setValue(name, value);
+    this.setVrmExpression(name, value);
     this.expressionState[name] = value;
   }
 
@@ -736,11 +1035,37 @@ export class AvatarInstance {
 
   /**
    * Evaluates VRM spring-bone physics simulation for this avatar.
+   * Also gracefully relaxes tracking to neutral resting pose if inference drops.
    * @param {number} delta - Elapsed time in seconds
+   * @param {number} [now=performance.now()] - Timestamp in milliseconds
    */
-  update(delta) {
-    if (this.vrm) {
+  update(delta, now = performance.now()) {
+    if (this.vrm && typeof this.vrm.update === 'function') {
       this.vrm.update(delta);
+    }
+
+    // Motion interpolation & stale-hold relaxation:
+    // If inference pauses for > 400ms, smoothly decay towards neutral resting pose
+    if (this.lastInferenceTimestamp > 0 && (now - this.lastInferenceTimestamp) > 400) {
+      this.relaxHands(0.12);
+      if (this.headBone) {
+        this.headBone.quaternion.slerp(scratchQuatIdentity, 0.10);
+      }
+      const spine = this.bones?.spine || this.vrm?.humanoid?.getNormalizedBoneNode('spine');
+      if (spine) {
+        spine.quaternion.slerp(scratchQuatIdentity, 0.08);
+      }
+      const chest = this.bones?.upperChest || this.bones?.chest || this.vrm?.humanoid?.getNormalizedBoneNode('chest');
+      if (chest) {
+        chest.quaternion.slerp(scratchQuatIdentity, 0.08);
+      }
+      for (const name in this.expressionState) {
+        if (this.expressionState[name] > 0.005) {
+          const decayed = this.expressionState[name] * 0.88;
+          this.expressionState[name] = decayed < 0.005 ? 0 : decayed;
+          this.setVrmExpression(name, this.expressionState[name]);
+        }
+      }
     }
   }
 
@@ -752,6 +1077,9 @@ export class AvatarInstance {
       disposeVRM(this.vrm);
       this.vrm = null;
       this.headBone = null;
+      this.bones = null;
+      this.availableExpressions.clear();
+      this.facialChannels = {};
       this.isLoaded = false;
       this.expressionState = {};
       this._armQuatState = {};

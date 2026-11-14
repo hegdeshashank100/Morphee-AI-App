@@ -299,6 +299,8 @@ export class PersonTracker {
     this.lostFramesTotal = 0;
     this.reacquisitionsTotal = 0;
     this.trackIdSwitches = 0;
+    this.primaryFocusChanges = 0;
+    this.identitySwitches = 0;
     this.totalTracksTerminated = 0;
     this.duplicateDetectionsFiltered = 0;
     this.duplicateTracksPrevented = 0;
@@ -346,6 +348,8 @@ export class PersonTracker {
     this.lostFramesTotal = 0;
     this.reacquisitionsTotal = 0;
     this.trackIdSwitches = 0;
+    this.primaryFocusChanges = 0;
+    this.identitySwitches = 0;
     this.averageJitter = 0;
     this.lastPrimaryTrackId = null;
     this.diagnostics = {};
@@ -642,11 +646,11 @@ export class PersonTracker {
     const survivingTracks = Array.from(this.tracks.values()).filter(t => t.state !== 'TERMINATED');
     const activeCount = survivingTracks.filter(t => t.state === 'TRACKED' || t.state === 'INIT' || t.state === 'REACQUIRED').length;
 
-    // Track primary TrackID switches
+    // Track primary focus changes (frontmost / active person change)
     const primaryTrack = survivingTracks.find(t => t.state === 'TRACKED' || t.state === 'INIT' || t.state === 'REACQUIRED') || survivingTracks[0];
     const currentPrimaryId = primaryTrack ? primaryTrack.trackId : null;
     if (this.lastPrimaryTrackId !== null && currentPrimaryId !== null && currentPrimaryId !== this.lastPrimaryTrackId) {
-      this.trackIdSwitches++;
+      this.primaryFocusChanges++;
     }
     this.lastPrimaryTrackId = currentPrimaryId;
 
@@ -668,7 +672,8 @@ export class PersonTracker {
       lostFramesTotal: this.lostFramesTotal,
       reacquisitionsTotal: this.reacquisitionsTotal,
       trackIdSwitches: this.trackIdSwitches,
-      primaryFocusChanges: this.trackIdSwitches,
+      primaryFocusChanges: this.primaryFocusChanges,
+      identitySwitches: this.identitySwitches,
       averageJitter: parseFloat(this.averageJitter.toFixed(4)),
       faceConfidence: parseFloat(faceConf.toFixed(2)),
       poseConfidence: parseFloat(poseConf.toFixed(2)),

@@ -37,6 +37,18 @@ export const scratchHandWrist = new THREE.Vector3();
 export const scratchHandMcp = new THREE.Vector3();
 export const scratchHandFwd = new THREE.Vector3();
 export const scratchForearmDir = new THREE.Vector3();
+export const scratchPalmNormal = new THREE.Vector3();
+export const scratchHandSide = new THREE.Vector3();
+export const scratchHandIndexMcp = new THREE.Vector3();
+export const scratchHandPinkyMcp = new THREE.Vector3();
+
+// ── Specific Torso & Spine Scratch Vectors ──
+export const scratchTorsoDir = new THREE.Vector3();
+export const scratchSpineAxis = new THREE.Vector3();
+export const scratchHipLeft = new THREE.Vector3();
+export const scratchHipRight = new THREE.Vector3();
+export const scratchShoulderLeft = new THREE.Vector3();
+export const scratchShoulderRight = new THREE.Vector3();
 
 // ── Specific Finger Curl Scratch Vectors ──
 export const scratchJointV0 = new THREE.Vector3();
@@ -55,6 +67,9 @@ export const scratchQuatUpperInv = new THREE.Quaternion();
 export const scratchQuatTwist = new THREE.Quaternion();
 export const scratchQuatTarget = new THREE.Quaternion();
 export const scratchQuatDrop = new THREE.Quaternion();
+export const scratchQuatSpine = new THREE.Quaternion();
+export const scratchQuatChest = new THREE.Quaternion();
+export const scratchQuatWristRot = new THREE.Quaternion();
 
 // ── Scratch Euler & Matrix ──
 export const scratchEuler = new THREE.Euler(0, 0, 0, 'YXZ');

@@ -15,7 +15,7 @@
     "OFFLINE-03": {
       "name": "Bundled VRM avatar library resolved locally offline",
       "pass": true,
-      "details": "8 bundled VRM models available in offline registry"
+      "details": "10 bundled VRM models available in offline registry"
     },
     "OFFLINE-04": {
       "name": "Camera enumeration and videoinput query operate offline",
