@@ -95,7 +95,7 @@ app.whenReady().then(async () => {
 
   const targetPath = fs.existsSync(installedAsarPath)
     ? installedAsarPath
-    : path.resolve(__dirname, 'dist', 'index.html');
+    : path.resolve(__dirname, '../../dist/index.html');
 
   console.log(`[Offline Audit] Loading bundle: ${targetPath}`);
   await win.loadFile(targetPath);

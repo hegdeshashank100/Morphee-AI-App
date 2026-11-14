@@ -8,6 +8,39 @@ app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 
+/**
+ * Validates whether a requesting origin or URL belongs to the trusted application.
+ * Accepts:
+ * - Local file URLs (packaged app bundle or local dist)
+ * - Localhost / 127.0.0.1 on Vite dev port (development mode)
+ * Rejects:
+ * - Any remote, unverified, or third-party web origin
+ */
+function isTrustedOrigin(urlOrOrigin) {
+  if (!urlOrOrigin || typeof urlOrOrigin !== 'string') return false;
+  const trimmed = urlOrOrigin.trim();
+  if (trimmed === 'file://' || trimmed.startsWith('file:')) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'file:') {
+      return true;
+    }
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      const host = parsed.hostname;
+      if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') {
+        return true;
+      }
+    }
+  } catch {
+    if (trimmed.startsWith('file:') || trimmed.startsWith('http://localhost') || trimmed.startsWith('http://127.0.0.1')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function createWindow() {
   const iconPath = path.join(__dirname, 'src-tauri', 'icons', 'icon.ico');
   const hasIcon = fs.existsSync(iconPath);
@@ -24,6 +57,7 @@ function createWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
       webSecurity: true,
       backgroundThrottling: false
     }
@@ -66,20 +100,35 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  // Explicit media permission handler for webcam access
+  // Hardened media permission handler: webcam access granted ONLY to trusted application origins
   if (session && session.defaultSession) {
-    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-      if (permission === 'media') {
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+      const requestUrl = details?.requestingUrl || (webContents ? webContents.getURL() : '');
+      if (permission === 'media' && isTrustedOrigin(requestUrl)) {
         return callback(true);
       }
+      console.warn(`[Security] Denied '${permission}' permission request from untrusted origin: '${requestUrl}'`);
       callback(false);
     });
 
-    session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
-      if (permission === 'media') {
+    session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+      const origin = requestingOrigin || details?.requestingUrl || (webContents ? webContents.getURL() : '');
+      if (permission === 'media' && isTrustedOrigin(origin)) {
         return true;
       }
       return false;
+    });
+
+    // Content Security Policy header validation for origin protection
+    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+      callback({
+        responseHeaders: {
+          ...details.responseHeaders,
+          'Content-Security-Policy': [
+            "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' data: blob: ws: http://localhost:* http://127.0.0.1:*;"
+          ]
+        }
+      });
     });
   }
 

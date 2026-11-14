@@ -68,6 +68,8 @@ const BLINK_KEYS = new Set(['blinkLeft', 'blinkRight']);
 const MOUTH_KEYS = new Set(['aa', 'ih', 'ou', 'oh']);
 const GAZE_KEYS  = new Set(['lookUp', 'lookDown', 'lookLeft', 'lookRight']);
 const _categoryScores = Object.create(null);
+/** All category keys ever populated in _categoryScores; used for stale-value reset */
+const _knownCategoryKeys = [];
 
 function dampBoneQuat(bone, targetQ, baseAlpha) {
   const angle = bone.quaternion.angleTo(targetQ);
@@ -224,9 +226,20 @@ export class AvatarInstance {
   applyBlendshapes(categories, smoothingAlpha = 0.3) {
     if (!this.vrm?.expressionManager || !categories) return;
 
+    // Reset all previously-known category scores to 0 BEFORE populating.
+    // This prevents stale values from a previous frame or different avatar persisting
+    // when a category is absent from the current inference result.
+    // Uses a tracked key list to avoid Object.keys() allocation each frame.
+    for (let k = 0; k < _knownCategoryKeys.length; k++) {
+      _categoryScores[_knownCategoryKeys[k]] = 0;
+    }
+
     // Single pass to populate _categoryScores (O(1) lookups instead of 20x O(n) array scans)
     for (let i = 0; i < categories.length; i++) {
       const c = categories[i];
+      if (!(c.categoryName in _categoryScores)) {
+        _knownCategoryKeys.push(c.categoryName);
+      }
       _categoryScores[c.categoryName] = c.score;
     }
 
@@ -305,29 +318,78 @@ export class AvatarInstance {
       if (val < 0.05) val = 0; // Noise dead-zone
 
       const prev = this.expressionState[name] ?? 0;
-      const next = prev + (val - prev) * a;
+      let next = prev + (val - prev) * a;
+      if (Math.abs(next) < 0.001) next = 0;
       this.expressionState[name] = next;
       em.setValue(name, next);
     }
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // HEAD POSE (Matrix -> Euler -> Bone Rotation)
+  // HEAD POSE (Matrix -> Quaternion SLERP -> Bone Rotation)
+  // Time-aware quaternion smoothing preserves coordinate conventions,
+  // avoids Euler-angle gimbal artifacts, and adapts to variable frame rates.
   // ─────────────────────────────────────────────────────────────────────────
-  applyHeadPose(matrixData, enabled = true) {
+
+  /**
+   * @param {Float32Array|Array<number>} matrixData - Column-major 4x4 from MediaPipe
+   * @param {boolean} enabled - Head pose tracking toggle
+   * @param {number} [dtMs] - Elapsed milliseconds since last frame (for time-aware smoothing)
+   */
+  applyHeadPose(matrixData, enabled = true, dtMs = undefined) {
     if (!this.headBone) return;
     if (!enabled) {
-      this.headBone.rotation.set(0, 0, 0);
+      this.headBone.quaternion.slerp(scratchQuatIdentity, 0.15);
       return;
     }
 
-    // Decompose column-major 4x4 using scratch matrix and scratch euler (zero allocations)
+    // Validate input matrix — 16 floats, no NaN/Infinity
+    if (!matrixData || matrixData.length < 16) return;
+    let hasInvalid = false;
+    for (let i = 0; i < 16; i++) {
+      if (!isFinite(matrixData[i])) { hasInvalid = true; break; }
+    }
+    if (hasInvalid) return;
+
+    // Decompose column-major 4x4 using scratch matrix (zero allocations)
     scratchMatrix.fromArray(matrixData);
     scratchMatrix.decompose(scratchDecompPos, scratchQuatA, scratchDecompScale);
-    scratchEuler.setFromQuaternion(scratchQuatA, 'YXZ');
 
-    // Negate all axes: pitch for correct up/down, yaw+roll for mirror
-    this.headBone.rotation.set(-scratchEuler.x, -scratchEuler.y, -scratchEuler.z);
+    // Mirror correction: negate pitch, yaw, and roll via conjugate-like transform.
+    // Equivalent to Euler (-x, -y, -z) but done in quaternion space to avoid gimbal lock.
+    scratchQuatA.x = -scratchQuatA.x;
+    scratchQuatA.y = -scratchQuatA.y;
+    scratchQuatA.z = -scratchQuatA.z;
+    // w stays the same — this negation of x,y,z is the rotation inverse.
+
+    // Time-aware SLERP factor:
+    // At 60fps (dt≈16.6ms), base smoothing factor ≈ 0.25.
+    // At slower frames, alpha increases to compensate for larger steps.
+    // At faster frames, alpha decreases for smoother motion.
+    // Rapid head movement (large angular delta) uses higher alpha to reduce latency.
+    const dt = (typeof dtMs === 'number' && dtMs > 0) ? dtMs : 16.6;
+    const referenceRate = 60.0;
+    const referenceDt = 1000.0 / referenceRate;
+    const baseSmoothing = 0.25;
+
+    // Compute angular difference for adaptive response
+    const angleDelta = this.headBone.quaternion.angleTo(scratchQuatA);
+
+    // Adaptive alpha: faster response for large head movements, smoother for small
+    let adaptiveBase = baseSmoothing;
+    if (angleDelta > 0.35) {
+      // Rapid head movement — increase responsiveness (up to 0.55)
+      adaptiveBase = Math.min(0.55, baseSmoothing + (angleDelta - 0.35) * 0.6);
+    } else if (angleDelta < 0.02) {
+      // Nearly stationary — very smooth (dampen micro-jitter)
+      adaptiveBase = baseSmoothing * 0.4;
+    }
+
+    // Scale by time ratio so smoothing is frame-rate independent
+    const timeRatio = dt / referenceDt;
+    const alpha = Math.min(1.0, 1.0 - Math.pow(1.0 - adaptiveBase, timeRatio));
+
+    this.headBone.quaternion.slerp(scratchQuatA, alpha);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -567,16 +629,17 @@ export class AvatarInstance {
    * @param {Object} [options]
    * @param {number} [options.smoothingAlpha=0.3]
    * @param {boolean} [options.headPoseEnabled=true]
+   * @param {number} [options.dtMs] - Frame delta time in ms for time-aware head smoothing
    */
   updateFace(faceData, options = {}) {
     if (!faceData) return;
     const t0 = performance.now();
-    const { smoothingAlpha = 0.3, headPoseEnabled = true } = options;
+    const { smoothingAlpha = 0.3, headPoseEnabled = true, dtMs } = options;
     if (faceData.blendshapes && faceData.blendshapes.length) {
       this.applyBlendshapes(faceData.blendshapes, smoothingAlpha);
     }
     if (faceData.transformationMatrix && faceData.transformationMatrix.length) {
-      this.applyHeadPose(faceData.transformationMatrix, headPoseEnabled);
+      this.applyHeadPose(faceData.transformationMatrix, headPoseEnabled, dtMs);
     }
     this.lastExpressionMs = performance.now() - t0;
   }
@@ -620,10 +683,10 @@ export class AvatarInstance {
    */
   updateFromTrackedPerson(trackedPerson, options = {}) {
     if (!trackedPerson) return;
-    const { smoothingAlpha = 0.3, headPoseEnabled = true, poseAlpha = 0.3, handAlpha = 0.4 } = options;
+    const { smoothingAlpha = 0.3, headPoseEnabled = true, poseAlpha = 0.3, handAlpha = 0.4, dtMs } = options;
 
     if (trackedPerson.face) {
-      this.updateFace(trackedPerson.face, { smoothingAlpha, headPoseEnabled });
+      this.updateFace(trackedPerson.face, { smoothingAlpha, headPoseEnabled, dtMs });
     }
 
     if (trackedPerson.pose) {

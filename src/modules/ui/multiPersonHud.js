@@ -419,6 +419,7 @@ export class MultiPersonHUD {
 
   /**
    * Renders the single-person compact indicator bar.
+   * Avoids redundant DOM writes when track, avatar, state, and selection are unchanged.
    * @private
    */
   _renderSingleCompact(person, assignmentManager, options = {}) {
@@ -431,9 +432,29 @@ export class MultiPersonHUD {
     const avatarId = assignmentManager ? assignmentManager.getAvatarIdForTrack(person.trackId) : null;
     const assignmentState = assignmentManager ? assignmentManager.getAssignmentStateForTrack(person.trackId) : null;
     const avatarName = avatarId ? (avatarRegistry.get(avatarId)?.name || avatarId) : 'Waiting for avatar';
+    const color = getTrackColor(person.trackId);
+    const selectedTrackId = options.selectedTrackId || null;
+    const isSelected = (person.trackId === selectedTrackId);
+
+    const prev = this._singleCardLastState;
+    if (prev &&
+        prev.trackId === person.trackId &&
+        prev.avatarName === avatarName &&
+        prev.state === person.state &&
+        prev.assignmentState === assignmentState &&
+        prev.isSelected === isSelected) {
+      return; // Display state unchanged — preserve DOM
+    }
+
+    this._singleCardLastState = {
+      trackId: person.trackId,
+      avatarName,
+      state: person.state,
+      assignmentState,
+      isSelected
+    };
 
     this._singlePersonBar.dataset.trackId = person.trackId;
-    const color = getTrackColor(person.trackId);
     if (singleDot) singleDot.style.background = color;
 
     if (titleEl) {
@@ -442,8 +463,7 @@ export class MultiPersonHUD {
     }
     if (avatarEl) avatarEl.textContent = `${avatarName}`;
 
-    const selectedTrackId = options.selectedTrackId || null;
-    this._singlePersonBar.classList.toggle('selected', person.trackId === selectedTrackId);
+    this._singlePersonBar.classList.toggle('selected', isSelected);
     this._singlePersonBar.style.setProperty('--track-color', color);
     this._singlePersonBar.style.setProperty('--track-glow', color + '40');
 
@@ -454,6 +474,7 @@ export class MultiPersonHUD {
 
   /**
    * Renders the multi-person cards deck using the pre-allocated pool.
+   * Uses fine-grained memoization to avoid redundant DOM updates when state is identical.
    * @private
    */
   _renderMultiDeck(activeTracks, assignmentManager, options = {}) {
@@ -466,13 +487,57 @@ export class MultiPersonHUD {
       const card = this._cardPool[i];
       if (i < count) {
         const person = activeTracks[i];
-        card.element.style.display = 'flex';
-        card.element.dataset.trackId = person.trackId;
+        if (card.element.style.display !== 'flex') {
+          card.element.style.display = 'flex';
+        }
 
         const color = getTrackColor(person.trackId);
+        const avatarId = assignmentManager ? assignmentManager.getAvatarIdForTrack(person.trackId) : null;
+        const assignmentState = assignmentManager ? assignmentManager.getAssignmentStateForTrack(person.trackId) : null;
+        const isWaiting = (assignmentState === ASSIGNMENT_STATE.WAITING_FOR_UNIQUE_AVATAR || !avatarId);
+        const avatarName = isWaiting ? 'Waiting for unique avatar' : (avatarRegistry.get(avatarId)?.name || avatarId);
+        const isSelected = (person.trackId === selectedTrackId);
+
+        const hasFace = !!(person.face && person.face.landmarks && person.face.landmarks.length > 0);
+        const hasPose = !!(person.pose && person.pose.landmarks && person.pose.landmarks.length > 0);
+        const handCount = person.hands ? person.hands.length : 0;
+
+        const prev = card._lastState;
+        if (prev &&
+            prev.trackId === person.trackId &&
+            prev.personIdx === i &&
+            prev.avatarName === avatarName &&
+            prev.isWaiting === isWaiting &&
+            prev.state === person.state &&
+            prev.assignmentState === assignmentState &&
+            prev.isSelected === isSelected &&
+            prev.hasFace === hasFace &&
+            prev.hasPose === hasPose &&
+            prev.handCount === handCount &&
+            prev.isHandSkipped === isHandSkipped &&
+            prev.handTracking === handTracking) {
+          continue; // State unchanged, avoid touching DOM
+        }
+
+        card._lastState = {
+          trackId: person.trackId,
+          personIdx: i,
+          avatarName,
+          isWaiting,
+          state: person.state,
+          assignmentState,
+          isSelected,
+          hasFace,
+          hasPose,
+          handCount,
+          isHandSkipped,
+          handTracking
+        };
+
+        card.element.dataset.trackId = person.trackId;
         card.element.style.setProperty('--track-color', color);
         card.element.style.setProperty('--track-glow', color + '40');
-        card.element.classList.toggle('selected', person.trackId === selectedTrackId);
+        card.element.classList.toggle('selected', isSelected);
 
         // Identity: Person N + persistent TrackID
         card.personLabelEl.textContent = `Person ${i + 1}`;
@@ -481,18 +546,13 @@ export class MultiPersonHUD {
         card.trackIdEl.style.color = color;
 
         // Avatar Assignment & Waiting Status
-        const avatarId = assignmentManager ? assignmentManager.getAvatarIdForTrack(person.trackId) : null;
-        const assignmentState = assignmentManager ? assignmentManager.getAssignmentStateForTrack(person.trackId) : null;
-
-        if (assignmentState === ASSIGNMENT_STATE.WAITING_FOR_UNIQUE_AVATAR || !avatarId) {
+        if (isWaiting) {
           card.avatarNameEl.textContent = 'Waiting for unique avatar';
           card.avatarNameEl.classList.add('waiting');
           card.waitingNoticeEl.style.display = 'block';
           card.element.classList.add('card-waiting');
         } else {
-          const avatarDef = avatarRegistry.get(avatarId);
-          const avName = avatarDef ? avatarDef.name : avatarId;
-          card.avatarNameEl.textContent = avName;
+          card.avatarNameEl.textContent = avatarName;
           card.avatarNameEl.classList.remove('waiting');
           card.waitingNoticeEl.style.display = 'none';
           card.element.classList.remove('card-waiting');
@@ -506,10 +566,6 @@ export class MultiPersonHUD {
         card.element.classList.toggle('card-reacquired', person.state === 'REACQUIRED');
 
         // Footprint Presence Indicators
-        const hasFace = !!(person.face && person.face.landmarks && person.face.landmarks.length > 0);
-        const hasPose = !!(person.pose && person.pose.landmarks && person.pose.landmarks.length > 0);
-        const handCount = person.hands ? person.hands.length : 0;
-
         card.fpFaceEl.className = `hud-footprint-tag fp-face ${hasFace ? 'active' : 'inactive'}`;
         card.fpFaceEl.textContent = hasFace ? 'Face ✓' : 'Face --';
 
@@ -528,7 +584,10 @@ export class MultiPersonHUD {
         }
       } else {
         // Hide unused pool card
-        card.element.style.display = 'none';
+        if (card.element.style.display !== 'none') {
+          card.element.style.display = 'none';
+          card._lastState = null;
+        }
       }
     }
   }
@@ -571,10 +630,12 @@ export class MultiPersonHUD {
    * Cleanly reset HUD display to empty/idle.
    */
   reset() {
+    this._singleCardLastState = null;
     if (this._singlePersonBar) this._singlePersonBar.style.display = 'none';
     if (this._cardsContainer) this._cardsContainer.style.display = 'none';
     for (let i = 0; i < this.maxCards; i++) {
       if (this._cardPool[i]) {
+        this._cardPool[i]._lastState = null;
         this._cardPool[i].element.style.display = 'none';
       }
     }

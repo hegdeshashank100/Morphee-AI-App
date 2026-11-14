@@ -468,6 +468,21 @@ export class WorkerManager {
   }
 
   /**
+   * Adjusts worker detection capacity based on tracking mode.
+   * Single mode reduces to 1 person for efficiency; multi/auto restores configured capacity.
+   * @param {string} mode - 'single' | 'multi' | 'auto'
+   * @param {number} [maxPeople] - Configured max people for non-single modes
+   */
+  setTrackingMode(mode, maxPeople = undefined) {
+    if (this.worker && this.status === 'READY') {
+      this.worker.postMessage({
+        type: 'SET_OPTIONS',
+        payload: { trackingMode: mode, maxPeople: mode !== 'single' ? maxPeople : undefined }
+      });
+    }
+  }
+
+  /**
    * Increments generation token, discarding any pending or in-flight results.
    * Call on camera switch, restart, or tracking mode reset.
    * @returns {number} New generation ID

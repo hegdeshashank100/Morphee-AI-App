@@ -381,9 +381,24 @@ self.onmessage = async (e) => {
   }
 
   if (type === 'SET_OPTIONS') {
-    const { maxPeople } = payload;
+    const { maxPeople, trackingMode } = payload;
     try {
-      if (maxPeople) {
+      // Dynamic capacity reduction for Single tracking mode:
+      // When user selects "single", reduce detection capacity to 1 person (and 2 hands)
+      // to eliminate unnecessary multi-person inference overhead.
+      // In multi/auto modes, restore configured capacity.
+      // Avoids frequent model reinitialization by calling setOptions without reloading models.
+      if (trackingMode === 'single') {
+        if (faceLandmarker && typeof faceLandmarker.setOptions === 'function') {
+          faceLandmarker.setOptions({ numFaces: 1 });
+        }
+        if (poseLandmarker && typeof poseLandmarker.setOptions === 'function') {
+          poseLandmarker.setOptions({ numPoses: 1 });
+        }
+        if (handLandmarker && typeof handLandmarker.setOptions === 'function') {
+          handLandmarker.setOptions({ numHands: 2 });
+        }
+      } else if (maxPeople) {
         if (faceLandmarker && typeof faceLandmarker.setOptions === 'function') {
           faceLandmarker.setOptions({ numFaces: maxPeople });
         }
@@ -394,7 +409,7 @@ self.onmessage = async (e) => {
           handLandmarker.setOptions({ numHands: maxPeople * 2 });
         }
       }
-      self.postMessage({ type: 'OPTIONS_UPDATED', payload: { maxPeople } });
+      self.postMessage({ type: 'OPTIONS_UPDATED', payload: { maxPeople, trackingMode } });
     } catch (err) {
       console.error('[InferenceWorker] setOptions failed:', err);
     }

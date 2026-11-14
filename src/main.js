@@ -175,9 +175,9 @@ function updateAvatarStageLabels(trackedPersons, trackingMode) {
     if (!screenPos || !screenPos.visible) continue;
 
     activeIds.add(person.trackId);
-    let labelEl = _stageLabelPool.get(person.trackId);
-    if (!labelEl) {
-      labelEl = document.createElement('div');
+    let record = _stageLabelPool.get(person.trackId);
+    if (!record) {
+      const labelEl = document.createElement('div');
       labelEl.className = 'avatar-stage-label';
 
       const header = document.createElement('div');
@@ -207,44 +207,69 @@ function updateAvatarStageLabels(trackedPersons, trackingMode) {
       });
 
       avatarStageLabelsContainer.appendChild(labelEl);
-      _stageLabelPool.set(person.trackId, labelEl);
+      record = {
+        el: labelEl,
+        badge,
+        name,
+        state,
+        lastX: -9999,
+        lastY: -9999,
+        lastSelected: null,
+        lastName: null,
+        lastState: null,
+        lastColor: null
+      };
+      _stageLabelPool.set(person.trackId, record);
     }
 
+    const { el: labelEl, badge, name, state: stateEl } = record;
     const color = getTrackColor(person.trackId);
-    labelEl.style.setProperty('--track-color', color);
-    labelEl.style.setProperty('--track-glow', color + '55');
-    labelEl.style.left = `${screenPos.x.toFixed(1)}px`;
-    labelEl.style.top = `${screenPos.y.toFixed(1)}px`;
-    labelEl.classList.toggle('selected', person.trackId === selectedTrackId);
 
-    const badge = labelEl.querySelector('.stage-label-badge');
-    if (badge) {
+    if (record.lastColor !== color) {
+      record.lastColor = color;
+      labelEl.style.setProperty('--track-color', color);
+      labelEl.style.setProperty('--track-glow', color + '55');
       badge.textContent = `#${person.trackId}`;
       badge.style.background = color;
     }
 
-    const name = labelEl.querySelector('.stage-label-name');
-    if (name) {
-      const avatarId = avatarAssignmentManager.getAvatarIdForTrack(person.trackId);
-      const assignmentState = avatarAssignmentManager.getAssignmentStateForTrack(person.trackId);
-      if (assignmentState === 'WAITING_FOR_UNIQUE_AVATAR' || !avatarId) {
-        name.textContent = 'Waiting';
-      } else {
-        const avDef = avatarRegistry.get(avatarId);
-        name.textContent = avDef?.name || avatarId;
-      }
+    const posX = Math.round(screenPos.x);
+    const posY = Math.round(screenPos.y);
+    if (Math.abs(posX - record.lastX) >= 1 || Math.abs(posY - record.lastY) >= 1) {
+      record.lastX = posX;
+      record.lastY = posY;
+      labelEl.style.left = `${posX}px`;
+      labelEl.style.top = `${posY}px`;
     }
 
-    const stateEl = labelEl.querySelector('.stage-label-state');
-    if (stateEl) {
+    const isSelected = (person.trackId === selectedTrackId);
+    if (record.lastSelected !== isSelected) {
+      record.lastSelected = isSelected;
+      labelEl.classList.toggle('selected', isSelected);
+    }
+
+    const avatarId = avatarAssignmentManager.getAvatarIdForTrack(person.trackId);
+    const assignmentState = avatarAssignmentManager.getAssignmentStateForTrack(person.trackId);
+    const avText = (assignmentState === 'WAITING_FOR_UNIQUE_AVATAR' || !avatarId)
+      ? 'Waiting'
+      : (avatarRegistry.get(avatarId)?.name || avatarId);
+
+    if (record.lastName !== avText) {
+      record.lastName = avText;
+      name.textContent = avText;
+    }
+
+    if (record.lastState !== person.state) {
+      record.lastState = person.state;
       stateEl.textContent = person.state;
       stateEl.className = `stage-label-state status-${person.state.toLowerCase()}`;
     }
   }
 
-  for (const [trackId, el] of _stageLabelPool.entries()) {
+  for (const [trackId, record] of _stageLabelPool.entries()) {
     if (!activeIds.has(trackId)) {
-      if (el.parentNode) el.parentNode.removeChild(el);
+      const el = record.el || record;
+      if (el && el.parentNode) el.parentNode.removeChild(el);
       _stageLabelPool.delete(trackId);
     }
   }
@@ -660,19 +685,43 @@ if (typeof window !== 'undefined') {
 }
 
 settingsManager.on('maxPeople', async (val) => {
+  const currentMode = settingsManager.get('trackingMode');
+  const effectiveCapacity = currentMode === 'single' ? 1 : val;
+
   if (workerManager.status === 'READY') {
-    workerManager.setMaxPeople(val);
+    if (currentMode === 'single') {
+      workerManager.setTrackingMode('single', val);
+    } else {
+      workerManager.setMaxPeople(val);
+    }
   }
   if (tracker && tracker.landmarker) {
-    await tracker.setMaxFaces(val);
-    console.log(`[Morphee AI] FaceLandmarker capacity updated to ${val} faces.`);
+    await tracker.setMaxFaces(effectiveCapacity);
+    console.log(`[Morphee AI] FaceLandmarker capacity updated to ${effectiveCapacity} faces.`);
   }
   if (bodyTracker && bodyTracker.poseLandmarker) {
-    await bodyTracker.setMaxPeople(val);
-    console.log(`[Morphee AI] BodyTracker capacity updated to ${val} people (${val} poses, ${val * 2} hands).`);
+    await bodyTracker.setMaxPeople(effectiveCapacity);
+    console.log(`[Morphee AI] BodyTracker capacity updated to ${effectiveCapacity} people (${effectiveCapacity} poses, ${effectiveCapacity * 2} hands).`);
   }
   if (personTracker) {
     personTracker.setMaxPeople(val);
+  }
+});
+
+settingsManager.on('trackingMode', async (mode) => {
+  const configuredMaxPeople = settingsManager.get('maxPeople') || 4;
+  const targetCapacity = mode === 'single' ? 1 : configuredMaxPeople;
+
+  console.log(`[Morphee AI] Tracking mode changed to '${mode}'. Dynamic capacity: ${targetCapacity} person(s).`);
+
+  if (workerManager.status === 'READY') {
+    workerManager.setTrackingMode(mode, configuredMaxPeople);
+  }
+  if (tracker && tracker.landmarker) {
+    await tracker.setMaxFaces(targetCapacity);
+  }
+  if (bodyTracker && bodyTracker.poseLandmarker) {
+    await bodyTracker.setMaxPeople(targetCapacity);
   }
 });
 
@@ -735,6 +784,8 @@ async function startCamera() {
   setStatus('Starting camera…');
   try {
     const maxPeople = settingsManager.get('maxPeople');
+    const trackingMode = settingsManager.get('trackingMode');
+    const effectiveCapacity = trackingMode === 'single' ? 1 : maxPeople;
 
     // Attempt to initialize background inference worker
     if (workerManager.status !== 'READY' && workerManager.status !== 'INITIALIZING') {
@@ -750,7 +801,10 @@ async function startCamera() {
           delegate: gpuInfo.delegate,
           maxPeople
         });
-        console.log(`[Morphee AI] WorkerManager initialized with ${workerManager.activeDelegate} delegate.`);
+        if (trackingMode === 'single') {
+          workerManager.setTrackingMode('single', maxPeople);
+        }
+        console.log(`[Morphee AI] WorkerManager initialized with ${workerManager.activeDelegate} delegate (capacity: ${effectiveCapacity}).`);
         updateActiveInferenceDelegate(workerManager.activeDelegate);
       } catch (workerErr) {
         console.warn('[Morphee AI] Worker initialization failed, falling back to main-thread inference:', workerErr);
@@ -761,11 +815,11 @@ async function startCamera() {
     if (workerManager.status !== 'READY') {
       if (!tracker.landmarker) {
         setStatus('Loading MediaPipe WASM runtime + face landmark model…');
-        await tracker.init(gpuInfo.delegate, maxPeople);
+        await tracker.init(gpuInfo.delegate, effectiveCapacity);
       }
       if (!bodyTracker.poseLandmarker) {
         setStatus('Loading pose + hand tracking models…');
-        await bodyTracker.init(gpuInfo.delegate, maxPeople);
+        await bodyTracker.init(gpuInfo.delegate, effectiveCapacity);
       }
       updateActiveInferenceDelegate(tracker.delegate || 'CPU');
     }
@@ -1055,6 +1109,7 @@ let lastLoopTimestamp = 0;
 let lastLoopVideoTime = -1;
 
 let lastTelemetryUpdateMs = 0;
+let lastDiagnosticsUpdateMs = 0;
 let lastReportedDelegate = null;
 let isCreatingBitmap = false;
 
@@ -1067,7 +1122,11 @@ function loop() {
   lastLoopTimestamp = now;
 
   const smoothing = settingsManager.get('smoothing');
-  const alpha = 1 - (smoothing / 100);
+  // Smoothing slider semantics:
+  // 0% = instant snapping (alpha=1.0), 100% = maximum smoothing (alpha=0.05, never zero).
+  // Previous formula `1 - (smoothing / 100)` caused alpha=0 at 100%, freezing the avatar.
+  // New formula guarantees alpha ∈ [0.05, 1.0] — avatar always responds.
+  const alpha = Math.max(0.05, 1 - (smoothing / 100));
   const trackingMode = settingsManager.get('trackingMode');
   const bodyTracking = settingsManager.get('bodyTracking');
   const handTracking = settingsManager.get('handTracking');
@@ -1253,7 +1312,8 @@ function loop() {
       if (person.face) {
         avatar.updateFace(person.face, {
           smoothingAlpha: alpha,
-          headPoseEnabled
+          headPoseEnabled,
+          dtMs: dtFrame
         });
       }
 
@@ -1450,8 +1510,9 @@ function loop() {
     }
   }
 
-  // Diagnostics API introspection for testing & automated verification
-  if (typeof window !== 'undefined') {
+  // Diagnostics API introspection for testing & automated verification (throttled to ~10 Hz)
+  if (typeof window !== 'undefined' && (!window.__morpheeDiagnostics || now - lastDiagnosticsUpdateMs >= 100)) {
+    lastDiagnosticsUpdateMs = now;
     const activeFaceMs = workerManager.status === 'READY'
       ? (workerManager.telemetry.lastFaceInferMs || workerManager.telemetry.faceInferMs)
       : (tracker.lastInferMs || faceInferMs);
