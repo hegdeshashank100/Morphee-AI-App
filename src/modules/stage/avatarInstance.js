@@ -611,7 +611,7 @@ export class AvatarInstance {
       let hasCol = false;
       if (pNose && (pNose.visibility ?? 1) > 0.35) {
         poseToScratch(pNose, scratchVecC);
-        const dyCol = scratchVecA.y - scratchVecC.y;
+        const dyCol = Math.abs(scratchVecA.y - scratchVecC.y);
         const dxCol = -(scratchVecC.x - scratchVecA.x);
         if (dyCol > 0.08) {
           rawColRoll = Math.atan2(dxCol, dyCol);
@@ -683,7 +683,7 @@ export class AvatarInstance {
         let pitchFromPose = 0;
         let hasPoseNeck = false;
         if (hasCol) {
-          const dy = scratchVecA.y - scratchVecC.y; // positive since shoulders are lower than nose
+          const dy = Math.abs(scratchVecA.y - scratchVecC.y);
           const dz = scratchVecC.z - scratchVecA.z; // depth difference in Three.js coordinates
           if (dy > 0.08) {
             const rawNeckPitch = Math.atan2(dz, dy);
@@ -707,11 +707,11 @@ export class AvatarInstance {
       // ── Anatomical Spine Column Gating & Resting Asymmetry Rejection ──
       // Evaluates the vertical alignment of the head/neck relative to the mid-shoulder.
       // In upright posture, whether standing or seated, the head is centered directly over the sternum.
-      // Minor lateral tilt (|rawRoll| < 4.5 deg) under an upright head column (|rawColRoll| < 2.2 deg)
-      // and moderate shoulder tilt (|rawShoulderRoll| < 4.5 deg) is geometrically confirmed as resting
+      // Minor lateral tilt (|rawRoll| < 4.8 deg) under an upright head column (|rawColRoll| < 2.5 deg)
+      // and moderate shoulder tilt (|rawShoulderRoll| < 4.8 deg) is geometrically confirmed as resting
       // asymmetry (e.g. arm on mouse/armrest, natural spinal tilt, or noisy hip landmark extrapolation).
       let isRestingAsymmetry = false;
-      if (hasCol && Math.abs(rawColRoll) < THREE.MathUtils.degToRad(2.2) && Math.abs(rawShoulderRoll) < THREE.MathUtils.degToRad(4.5)) {
+      if (hasCol && Math.abs(rawColRoll) < THREE.MathUtils.degToRad(2.5) && Math.abs(rawShoulderRoll) < THREE.MathUtils.degToRad(4.8)) {
         isRestingAsymmetry = true;
       }
 

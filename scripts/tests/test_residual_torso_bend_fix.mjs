@@ -76,10 +76,10 @@ function createMockAvatar(id = 'test_avatar', name = 'TestAvatar', hasUpperChest
       getNormalizedBoneNode: (name) => av.bones[name] || null
     },
     expressionManager: {
-      setValue: () => {},
+      setValue: () => { },
       expressionMap: {}
     },
-    update: () => {}
+    update: () => { }
   };
 
   return av;
@@ -97,10 +97,10 @@ const av1 = createMockAvatar('av1', 'Hana');
 // Left shoulder is 18mm lower (typical user posture as seen in uploaded evidence image)
 // MediaPipe outputs extrapolated hips with visibility 0.35 (occluded behind desk)
 const lmsSeatedNeutralAsym = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
-lmsSeatedNeutralAsym[0]  = { x:  0.00, y: -0.65, z: 0.00, visibility: 0.95 }; // Nose centered
-lmsSeatedNeutralAsym[11] = { x:  0.19, y: -0.440, z: 0.00, visibility: 0.95 }; // L shoulder (18mm lower than R)
+lmsSeatedNeutralAsym[0] = { x: 0.00, y: -0.65, z: 0.00, visibility: 0.95 }; // Nose centered
+lmsSeatedNeutralAsym[11] = { x: 0.19, y: -0.440, z: 0.00, visibility: 0.95 }; // L shoulder (18mm lower than R)
 lmsSeatedNeutralAsym[12] = { x: -0.19, y: -0.458, z: 0.00, visibility: 0.95 }; // R shoulder
-lmsSeatedNeutralAsym[23] = { x:  0.08, y: -0.050, z: 0.00, visibility: 0.35 }; // Hips occluded / extrapolated
+lmsSeatedNeutralAsym[23] = { x: 0.08, y: -0.050, z: 0.00, visibility: 0.35 }; // Hips occluded / extrapolated
 lmsSeatedNeutralAsym[24] = { x: -0.08, y: -0.050, z: 0.00, visibility: 0.35 };
 
 for (let i = 0; i < 35; i++) {
@@ -120,8 +120,8 @@ console.log('\n--- 2. Seated Posture with 25mm Shoulder Height Delta (Spine Colu
 const av2 = createMockAvatar('av2', 'Yuki');
 
 const lmsAsym25 = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
-lmsAsym25[0]  = { x:  0.00, y: -0.65, z: 0.00, visibility: 0.95 }; // Nose strictly vertical above sternum
-lmsAsym25[11] = { x:  0.19, y: -0.435, z: 0.00, visibility: 0.95 }; // 25mm shoulder delta
+lmsAsym25[0] = { x: 0.00, y: -0.65, z: 0.00, visibility: 0.95 }; // Nose strictly vertical above sternum
+lmsAsym25[11] = { x: 0.19, y: -0.435, z: 0.00, visibility: 0.95 }; // 25mm shoulder delta
 lmsAsym25[12] = { x: -0.19, y: -0.460, z: 0.00, visibility: 0.95 };
 lmsAsym25[23] = { x: 0, y: 0, z: 0, visibility: 0.10 };
 lmsAsym25[24] = { x: 0, y: 0, z: 0, visibility: 0.10 };
@@ -140,8 +140,8 @@ console.log('\n--- 3. Symmetric Deliberate Lateral Leans (Left & Right) ---');
 
 // Lean Left (Deliberate torso and head lateral displacement)
 const lmsLeanLeft = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
-lmsLeanLeft[0]  = { x:  0.08, y: -0.63, z: 0.00, visibility: 0.95 }; // Head moves 8cm left
-lmsLeanLeft[11] = { x:  0.27, y: -0.40, z: 0.00, visibility: 0.95 }; // Shoulders tilt
+lmsLeanLeft[0] = { x: 0.08, y: -0.63, z: 0.00, visibility: 0.95 }; // Head moves 8cm left
+lmsLeanLeft[11] = { x: 0.27, y: -0.40, z: 0.00, visibility: 0.95 }; // Shoulders tilt
 lmsLeanLeft[12] = { x: -0.13, y: -0.46, z: 0.00, visibility: 0.95 };
 lmsLeanLeft[23] = { x: 0, y: 0, z: 0, visibility: 0.05 };
 lmsLeanLeft[24] = { x: 0, y: 0, z: 0, visibility: 0.05 };
@@ -161,8 +161,8 @@ check(Math.abs(chestLeanLeft) > Math.abs(spineLeanLeft), `Thoracic absorbs major
 
 // Lean Right (Deliberate torso and head lateral displacement)
 const lmsLeanRight = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
-lmsLeanRight[0]  = { x: -0.08, y: -0.63, z: 0.00, visibility: 0.95 }; // Head moves 8cm right
-lmsLeanRight[11] = { x:  0.13, y: -0.46, z: 0.00, visibility: 0.95 };
+lmsLeanRight[0] = { x: -0.08, y: -0.63, z: 0.00, visibility: 0.95 }; // Head moves 8cm right
+lmsLeanRight[11] = { x: 0.13, y: -0.46, z: 0.00, visibility: 0.95 };
 lmsLeanRight[12] = { x: -0.27, y: -0.40, z: 0.00, visibility: 0.95 };
 lmsLeanRight[23] = { x: 0, y: 0, z: 0, visibility: 0.05 };
 lmsLeanRight[24] = { x: 0, y: 0, z: 0, visibility: 0.05 };
@@ -197,8 +197,8 @@ check(Math.abs(upperChestReturn) < 0.001, `UpperChest roll returned cleanly to e
 console.log('\n--- 5. Low-Confidence Deadband Expansion & Neutral Fallback ---');
 const av3 = createMockAvatar('av3', 'Aiko');
 const lmsDegraded = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
-lmsDegraded[0]  = { x:  0.00, y: -0.65, z: 0.00, visibility: 0.95 };
-lmsDegraded[11] = { x:  0.19, y: -0.439, z: 0.00, visibility: 0.95 };
+lmsDegraded[0] = { x: 0.00, y: -0.65, z: 0.00, visibility: 0.95 };
+lmsDegraded[11] = { x: 0.19, y: -0.439, z: 0.00, visibility: 0.95 };
 lmsDegraded[12] = { x: -0.19, y: -0.461, z: 0.00, visibility: 0.95 };
 lmsDegraded[23] = { x: 0, y: 0, z: 0, visibility: 0.05 };
 lmsDegraded[24] = { x: 0, y: 0, z: 0, visibility: 0.05 };
