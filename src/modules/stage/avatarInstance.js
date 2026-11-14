@@ -102,11 +102,11 @@ const _knownCategoryKeys = [];
 
 function dampBoneQuat(bone, targetQ, baseAlpha) {
   const angle = bone.quaternion.angleTo(targetQ);
-  if (angle < 0.003) {
+  if (angle < 0.005) {
     bone.quaternion.copy(targetQ);
     return;
   }
-  const a = angle < 0.05 ? baseAlpha * 0.35 : baseAlpha;
+  const a = angle < 0.05 ? baseAlpha * 0.5 : baseAlpha;
   bone.quaternion.slerp(targetQ, a);
 }
 
@@ -154,6 +154,20 @@ export class AvatarInstance {
 
     // Lateral stage placement coordinates
     this.stagePosition = new THREE.Vector3(0, 0, 0);
+
+    // Stable neutral torso reference & adaptive calibration state
+    this._torsoRollBaseline = 0;
+    this._torsoRollCalibCount = 0;
+    this._torsoRollCalibrated = false;
+  }
+
+  /**
+   * Reset torso roll calibration to re-calibrate neutral posture baseline.
+   */
+  resetTorsoCalibration() {
+    this._torsoRollBaseline = 0;
+    this._torsoRollCalibCount = 0;
+    this._torsoRollCalibrated = false;
   }
 
   get modelId() {
@@ -594,21 +608,25 @@ export class AvatarInstance {
       let torsoPitch = 0;
       let torsoRoll = 0;
       let torsoYaw = 0;
+      let rawRoll = 0;
 
-      // Check if hips are visible for full torso inclination
-      const hipsVisible = pHipL && pHipR && (pHipL.visibility ?? 1) > 0.20 && (pHipR.visibility ?? 1) > 0.20;
-      if (hipsVisible) {
+      // Check if hips are genuinely reliable for full torso inclination.
+      // In monocular webcam crops of seated users, occluded hips often produce
+      // noisy extrapolated predictions with moderate visibility (0.25-0.50).
+      // We require high visibility (> 0.55) and minimum vertical span (>= 0.20m)
+      // to trust the hip midpoint as a vertical spine base.
+      let hipsReliable = false;
+      if (pHipL && pHipR && (pHipL.visibility ?? 1) > 0.55 && (pHipR.visibility ?? 1) > 0.55) {
         poseToScratch(pHipL, scratchHipLeft);
         poseToScratch(pHipR, scratchHipRight);
         scratchVecB.copy(scratchHipLeft).add(scratchHipRight).multiplyScalar(0.5); // Hip midpoint
 
-        // In MediaPipe world landmarks: Y is vertical, Z is depth away from camera.
-        // True upward vector from hips (B) to shoulders (A):
-        const dx = scratchVecA.x - scratchVecB.x;
         const dyUp = Math.abs(scratchVecA.y - scratchVecB.y);
-        const dzDepth = scratchVecA.z - scratchVecB.z;
+        if (dyUp >= 0.20) {
+          hipsReliable = true;
+          const dx = scratchVecA.x - scratchVecB.x;
+          const dzDepth = scratchVecA.z - scratchVecB.z;
 
-        if (dyUp > 0.08) {
           // Sagittal pitch (forward/back lean)
           const rawPitch = Math.atan2(dzDepth, dyUp);
           const PITCH_DEADBAND = THREE.MathUtils.degToRad(1.0);
@@ -619,14 +637,11 @@ export class AvatarInstance {
           }
 
           // Coronal lateral roll: inclination of the true hip-to-shoulder spine column
-          const rawRoll = Math.atan2(-dx, dyUp);
-          const ROLL_DEADBAND = THREE.MathUtils.degToRad(2.0);
-          if (Math.abs(rawRoll) > ROLL_DEADBAND) {
-            const excess = Math.abs(rawRoll) - ROLL_DEADBAND;
-            torsoRoll = Math.sign(rawRoll) * Math.min(THREE.MathUtils.degToRad(20), excess * 1.1);
-          }
+          rawRoll = Math.atan2(-dx, dyUp);
         }
-      } else {
+      }
+
+      if (!hipsReliable) {
         // Seated upper-body inclination when hips are outside camera frame (W-02 correction)
         let pitchFromHead = 0;
         const faceConf = (typeof this.faceConfidence === 'number') ? this.faceConfidence : 1.0;
@@ -675,16 +690,63 @@ export class AvatarInstance {
           torsoPitch = pitchFromPose * 0.50;
         }
 
-        // Seated lateral roll: shoulder height difference with deadband
+        // Seated lateral roll: shoulder height difference with anatomical cross-reference
         const dySh = scratchShoulderRight.y - scratchShoulderLeft.y;
         const dxSh = Math.abs(scratchShoulderRight.x - scratchShoulderLeft.x);
         if (dxSh > 0.08) {
-          const rawRoll = Math.atan2(dySh, dxSh);
-          const SEATED_ROLL_DEADBAND = THREE.MathUtils.degToRad(2.0);
-          if (Math.abs(rawRoll) > SEATED_ROLL_DEADBAND) {
-            const excess = Math.abs(rawRoll) - SEATED_ROLL_DEADBAND;
-            torsoRoll = Math.sign(rawRoll) * Math.min(THREE.MathUtils.degToRad(18), excess * 1.15);
+          rawRoll = Math.atan2(dySh, dxSh);
+
+          // Anatomical cross-check with vertical spine column (nose to shoulder midpoint):
+          // In seated posture, resting shoulder height asymmetry (e.g. 10-20mm) can occur even
+          // when the user is upright. If the head/neck is centered directly over the shoulders,
+          // the spine column is upright, confirming resting asymmetry rather than intentional lean.
+          if (pNose && (pNose.visibility ?? 1) > 0.35) {
+            poseToScratch(pNose, scratchVecB);
+            const dyCol = scratchVecA.y - scratchVecB.y;
+            const dxCol = -(scratchVecB.x - scratchVecA.x);
+            if (dyCol > 0.10) {
+              const colRoll = Math.atan2(dxCol, dyCol);
+              if (Math.abs(colRoll) < THREE.MathUtils.degToRad(2.0) && Math.abs(rawRoll) < THREE.MathUtils.degToRad(4.5)) {
+                rawRoll = rawRoll * 0.3 + colRoll * 0.7;
+              }
+            }
           }
+        }
+      }
+
+      // ── Neutral Torso Reference & Adaptive Calibration ──
+      // Neutral-pose calibration establishes a stable baseline for camera mounting tilt
+      // and natural resting shoulder posture. Adapts only during stable upright frames (|rawRoll| <= 3.0 deg).
+      const isUprightAtRest = Math.abs(rawRoll) <= THREE.MathUtils.degToRad(3.0);
+      if (this._torsoRollCalibCount < 30) {
+        if (isUprightAtRest) {
+          this._torsoRollCalibCount++;
+          const calibAlpha = 1.0 / this._torsoRollCalibCount;
+          this._torsoRollBaseline += (rawRoll - this._torsoRollBaseline) * calibAlpha;
+          if (this._torsoRollCalibCount >= 30) {
+            this._torsoRollCalibrated = true;
+          }
+        }
+      } else if (isUprightAtRest && Math.abs(rawRoll - this._torsoRollBaseline) < THREE.MathUtils.degToRad(2.0)) {
+        // Ultra-slow background baseline tracking (tau ~ 15s) strictly at rest
+        this._torsoRollBaseline += (rawRoll - this._torsoRollBaseline) * 0.002;
+      }
+
+      const effectiveRoll = rawRoll - this._torsoRollBaseline;
+
+      // Confidence-aware lateral roll deadband
+      const poseConf = (typeof this.poseConfidence === 'number') ? this.poseConfidence : 1.0;
+      const baseRollDeadband = hipsReliable ? THREE.MathUtils.degToRad(2.2) : THREE.MathUtils.degToRad(2.5);
+      const effectiveRollDeadband = poseConf < 0.60
+        ? baseRollDeadband * (1.0 + (0.60 - Math.max(0.20, poseConf)) * 1.5)
+        : baseRollDeadband;
+
+      if (Math.abs(effectiveRoll) > effectiveRollDeadband) {
+        const excess = Math.abs(effectiveRoll) - effectiveRollDeadband;
+        const maxRoll = hipsReliable ? THREE.MathUtils.degToRad(20) : THREE.MathUtils.degToRad(18);
+        torsoRoll = Math.sign(effectiveRoll) * Math.min(maxRoll, excess * 1.15);
+        if (poseConf < 0.50) {
+          torsoRoll *= Math.max(0, (poseConf - 0.20) / 0.30);
         }
       }
 
@@ -701,11 +763,11 @@ export class AvatarInstance {
       }
 
       // Distribute rotation:
-      // When standing, spine takes 35% of coronal lean.
-      // When seated, spine takes 25% of deliberate lean while chest/upperChest absorb 75%,
-      // preventing unnatural hip/waist inclination while preserving expressive posture.
-      const spineRollFactor = hipsVisible ? 0.35 : 0.25;
-      const upperRollFactor = hipsVisible ? 0.35 : 0.40;
+      // When standing: spine takes 30% of coronal lean, upper thoracic absorbs 70%.
+      // When seated: spine takes 20% of coronal lean, upper thoracic absorbs 80%,
+      // preventing hip/waist inclination while preserving expressive posture.
+      const spineRollFactor = hipsReliable ? 0.30 : 0.20;
+      const upperTorsoRollFactor = 1.0 - spineRollFactor;
 
       if (spineBone) {
         scratchEuler.set(torsoPitch * 0.4, torsoYaw * 0.35, torsoRoll * spineRollFactor, 'YXZ');
@@ -714,14 +776,16 @@ export class AvatarInstance {
       }
 
       if (chestBone && upperChestBone) {
-        scratchEuler.set(torsoPitch * 0.3, torsoYaw * 0.325, torsoRoll * upperRollFactor, 'YXZ');
+        // Upper torso rotation distributed evenly between chest and upperChest
+        const perBoneRoll = torsoRoll * (upperTorsoRollFactor * 0.5);
+        scratchEuler.set(torsoPitch * 0.3, torsoYaw * 0.325, perBoneRoll, 'YXZ');
         scratchQuatChest.setFromEuler(scratchEuler);
         dampBoneQuat(chestBone, scratchQuatChest, alpha * 0.6);
         dampBoneQuat(upperChestBone, scratchQuatChest, alpha * 0.6);
       } else {
         const upperTargetBone = upperChestBone || chestBone;
         if (upperTargetBone) {
-          scratchEuler.set(torsoPitch * 0.6, torsoYaw * 0.65, torsoRoll * (upperRollFactor * 2), 'YXZ');
+          scratchEuler.set(torsoPitch * 0.6, torsoYaw * 0.65, torsoRoll * upperTorsoRollFactor, 'YXZ');
           scratchQuatChest.setFromEuler(scratchEuler);
           dampBoneQuat(upperTargetBone, scratchQuatChest, alpha * 0.6);
         }
@@ -1185,15 +1249,18 @@ export class AvatarInstance {
       }
       const spine = this.bones?.spine || this.vrm?.humanoid?.getNormalizedBoneNode('spine');
       if (spine) {
-        spine.quaternion.slerp(scratchQuatIdentity, 0.08);
+        if (spine.quaternion.angleTo(scratchQuatIdentity) < 0.005) spine.quaternion.copy(scratchQuatIdentity);
+        else spine.quaternion.slerp(scratchQuatIdentity, 0.08);
       }
       const chest = this.bones?.chest || this.vrm?.humanoid?.getNormalizedBoneNode('chest');
       if (chest) {
-        chest.quaternion.slerp(scratchQuatIdentity, 0.08);
+        if (chest.quaternion.angleTo(scratchQuatIdentity) < 0.005) chest.quaternion.copy(scratchQuatIdentity);
+        else chest.quaternion.slerp(scratchQuatIdentity, 0.08);
       }
       const upperChest = this.bones?.upperChest || this.vrm?.humanoid?.getNormalizedBoneNode('upperChest');
       if (upperChest) {
-        upperChest.quaternion.slerp(scratchQuatIdentity, 0.08);
+        if (upperChest.quaternion.angleTo(scratchQuatIdentity) < 0.005) upperChest.quaternion.copy(scratchQuatIdentity);
+        else upperChest.quaternion.slerp(scratchQuatIdentity, 0.08);
       }
       if (this.bones?.leftShoulder) {
         this.bones.leftShoulder.quaternion.slerp(scratchQuatIdentity, 0.08);
