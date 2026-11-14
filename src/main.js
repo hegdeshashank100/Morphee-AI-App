@@ -1313,13 +1313,17 @@ function loop() {
         avatar.updateFace(person.face, {
           smoothingAlpha: alpha,
           headPoseEnabled,
-          dtMs: dtFrame
+          dtMs: dtFrame,
+          confidence: person.face.confidence ?? person.confidence
         });
       }
 
       // Apply body / arm tracking
       if (bodyTracking && person.pose && person.pose.worldLandmarks?.length) {
-        avatar.updatePose(person.pose, { alpha });
+        avatar.updatePose(person.pose, {
+          alpha,
+          confidence: person.pose.confidence ?? person.confidence
+        });
       }
 
       // Apply hands tracking (strictly isolated to this physical person's hands)

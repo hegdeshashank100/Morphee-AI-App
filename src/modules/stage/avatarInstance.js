@@ -142,6 +142,8 @@ export class AvatarInstance {
 
     // Telemetry and diagnostic properties
     this.facialChannels = {};
+    this.faceConfidence = 1.0;
+    this.poseConfidence = 1.0;
     this.lastInferenceTimestamp = 0;
     this.lastExpressionMs = 0;
     this.lastBodyRetargetMs = 0;
@@ -301,8 +303,12 @@ export class AvatarInstance {
   // ─────────────────────────────────────────────────────────────────────────
   // FACE EXPRESSION MAPPING (ARKit blendshapes -> VRM)
   // ─────────────────────────────────────────────────────────────────────────
-  applyBlendshapes(categories, smoothingAlpha = 0.3) {
+  applyBlendshapes(categories, smoothingAlpha = 0.3, confidence = undefined) {
     if (!this.vrm?.expressionManager || !categories) return;
+
+    if (typeof confidence === 'number') {
+      this.faceConfidence = confidence;
+    }
 
     // Reset all previously-known category scores to 0 BEFORE populating.
     for (let k = 0; k < _knownCategoryKeys.length; k++) {
@@ -347,12 +353,31 @@ export class AvatarInstance {
     let gazeUp    = (lookUpL + lookUpR) * 0.5;
     let gazeDown  = (lookDownL + lookDownR) * 0.5;
 
-    // Deadband for subtle eye micro-tremors
-    const GAZE_DEADBAND = 0.05;
-    gazeRight = gazeRight < GAZE_DEADBAND ? 0 : gazeRight;
-    gazeLeft  = gazeLeft < GAZE_DEADBAND ? 0 : gazeLeft;
-    gazeUp    = gazeUp < GAZE_DEADBAND ? 0 : gazeUp;
-    gazeDown  = gazeDown < GAZE_DEADBAND ? 0 : gazeDown;
+    // Confidence-aware adaptive gaze deadband & filtering (W-01 low-light stability)
+    const effectiveFaceConf = (typeof confidence === 'number') ? confidence : (this.faceConfidence ?? 1.0);
+    let gazeDeadband = 0.05;
+    let gazeDamping = 0.60;
+
+    if (effectiveFaceConf < 0.60) {
+      // Smoothly expand deadband from 0.05 up to 0.085 as confidence drops from 0.60 down to 0.30
+      const lowLightFactor = THREE.MathUtils.clamp((0.60 - effectiveFaceConf) / 0.30, 0, 1);
+      gazeDeadband = 0.05 + 0.035 * lowLightFactor;
+      // Soften alpha to filter high-frequency sensor noise without sluggishness in normal light
+      gazeDamping = 0.60 - 0.20 * lowLightFactor; // [0.60 -> 0.40]
+    }
+
+    if (effectiveFaceConf < 0.25) {
+      // Degraded / lost confidence: smoothly return gaze to neutral center
+      gazeRight = 0;
+      gazeLeft  = 0;
+      gazeUp    = 0;
+      gazeDown  = 0;
+    } else {
+      gazeRight = gazeRight < gazeDeadband ? 0 : gazeRight;
+      gazeLeft  = gazeLeft  < gazeDeadband ? 0 : gazeLeft;
+      gazeUp    = gazeUp    < gazeDeadband ? 0 : gazeUp;
+      gazeDown  = gazeDown  < gazeDeadband ? 0 : gazeDown;
+    }
 
     // Physical eye bones rotation (when bones exist)
     if (this.bones?.leftEye || this.bones?.rightEye) {
@@ -360,8 +385,8 @@ export class AvatarInstance {
       const eyePitch = (gazeDown - gazeUp) * THREE.MathUtils.degToRad(10);
       scratchEuler.set(eyePitch, eyeYaw, 0, 'YXZ');
       scratchQuatTarget.setFromEuler(scratchEuler);
-      if (this.bones.leftEye)  dampBoneQuat(this.bones.leftEye, scratchQuatTarget, 0.6);
-      if (this.bones.rightEye) dampBoneQuat(this.bones.rightEye, scratchQuatTarget, 0.6);
+      if (this.bones.leftEye)  dampBoneQuat(this.bones.leftEye, scratchQuatTarget, gazeDamping);
+      if (this.bones.rightEye) dampBoneQuat(this.bones.rightEye, scratchQuatTarget, gazeDamping);
     }
 
     // Physical jaw bone (when bone exists)
@@ -444,7 +469,9 @@ export class AvatarInstance {
       happy,
       sad,
       angry,
-      surprised
+      surprised,
+      gazeDeadband,
+      faceConfidence: effectiveFaceConf
     };
 
     // ── Target map ──
@@ -468,7 +495,7 @@ export class AvatarInstance {
     for (const name in target) {
       let a;
       if (BLINK_KEYS.has(name))       a = 0.7;
-      else if (GAZE_KEYS.has(name))   a = 0.6;
+      else if (GAZE_KEYS.has(name))   a = gazeDamping;
       else if (MOUTH_KEYS.has(name))  a = Math.max(smoothingAlpha, 0.45);
       else                            a = Math.max(smoothingAlpha * 0.5, 0.12);
 
@@ -578,6 +605,54 @@ export class AvatarInstance {
         if (Math.abs(scratchTorsoDir.y) > 0.05) {
           torsoPitch = Math.atan2(scratchTorsoDir.z, scratchTorsoDir.y);
           torsoPitch = THREE.MathUtils.clamp(torsoPitch, THREE.MathUtils.degToRad(-25), THREE.MathUtils.degToRad(30));
+        }
+      } else {
+        // Seated upper-body inclination when hips are outside camera frame (W-02 correction)
+        let pitchFromHead = 0;
+        const faceConf = (typeof this.faceConfidence === 'number') ? this.faceConfidence : 1.0;
+
+        if (this.headBone && faceConf >= 0.35) {
+          scratchEuler.setFromQuaternion(this.headBone.quaternion, 'YXZ');
+          const headPitch = scratchEuler.x;
+          // Deadband of 8 degrees (~0.14 rad) ignores ordinary conversational head nods
+          const HEAD_PITCH_DEADBAND = THREE.MathUtils.degToRad(8);
+
+          if (headPitch > HEAD_PITCH_DEADBAND) {
+            // Forward head pitch beyond deadband: progressive non-linear upper-torso follow-through
+            const excess = headPitch - HEAD_PITCH_DEADBAND;
+            pitchFromHead = Math.min(THREE.MathUtils.degToRad(16), THREE.MathUtils.degToRad(2) + Math.pow(excess, 1.1) * 0.45);
+          } else if (headPitch < -HEAD_PITCH_DEADBAND) {
+            // Backward pitch: restricted to prevent unnatural spinal hyperextension while seated
+            const excess = Math.abs(headPitch) - HEAD_PITCH_DEADBAND;
+            pitchFromHead = -Math.min(THREE.MathUtils.degToRad(4), Math.pow(excess, 1.1) * 0.15);
+          }
+
+          if (faceConf < 0.60) {
+            pitchFromHead *= THREE.MathUtils.clamp((faceConf - 0.35) / 0.25, 0, 1);
+          }
+        }
+
+        // Optional neck vector guidance from pose landmark 0 (nose)
+        let pitchFromPose = 0;
+        let hasPoseNeck = false;
+        const pNose = worldLandmarks[0];
+        if (pNose && (pNose.visibility ?? 1) > 0.35) {
+          poseToScratch(pNose, scratchVecB);
+          const dy = scratchVecA.y - scratchVecB.y; // positive since shoulders are lower than nose
+          const dz = scratchVecB.z - scratchVecA.z; // depth difference in Three.js coordinates
+          if (dy > 0.08) {
+            const rawNeckPitch = Math.atan2(dz, dy);
+            pitchFromPose = THREE.MathUtils.clamp(rawNeckPitch, THREE.MathUtils.degToRad(-15), THREE.MathUtils.degToRad(20));
+            hasPoseNeck = true;
+          }
+        }
+
+        if (hasPoseNeck && Math.abs(pitchFromPose) > 0.05 && pitchFromHead !== 0) {
+          torsoPitch = pitchFromPose * 0.40 + pitchFromHead * 0.60;
+        } else if (pitchFromHead !== 0) {
+          torsoPitch = pitchFromHead;
+        } else if (hasPoseNeck && Math.abs(pitchFromPose) > 0.05) {
+          torsoPitch = pitchFromPose * 0.50;
         }
       }
 
@@ -931,9 +1006,11 @@ export class AvatarInstance {
     if (!faceData) return;
     this.lastInferenceTimestamp = performance.now();
     const t0 = performance.now();
-    const { smoothingAlpha = 0.3, headPoseEnabled = true, dtMs } = options;
+    const { smoothingAlpha = 0.3, headPoseEnabled = true, dtMs, confidence } = options;
+    const effectiveFaceConf = (typeof confidence === 'number') ? confidence : (faceData.confidence ?? 1.0);
+    this.faceConfidence = effectiveFaceConf;
     if (faceData.blendshapes && faceData.blendshapes.length) {
-      this.applyBlendshapes(faceData.blendshapes, smoothingAlpha);
+      this.applyBlendshapes(faceData.blendshapes, smoothingAlpha, effectiveFaceConf);
     }
     if (faceData.transformationMatrix && faceData.transformationMatrix.length) {
       this.applyHeadPose(faceData.transformationMatrix, headPoseEnabled, dtMs);
@@ -946,12 +1023,18 @@ export class AvatarInstance {
    * @param {Object} poseData - { worldLandmarks, landmarks }
    * @param {Object} [options]
    * @param {number} [options.alpha=0.3]
+   * @param {number} [options.confidence]
    */
   updatePose(poseData, options = {}) {
     if (!poseData) return;
     this.lastInferenceTimestamp = performance.now();
     const t0 = performance.now();
-    const { alpha = 0.3 } = options;
+    const { alpha = 0.3, confidence } = options;
+    if (typeof confidence === 'number') {
+      this.poseConfidence = confidence;
+    } else if (typeof poseData.confidence === 'number') {
+      this.poseConfidence = poseData.confidence;
+    }
     if (poseData.worldLandmarks && poseData.worldLandmarks.length) {
       this.applyPose(poseData.worldLandmarks, alpha);
     }
@@ -1050,6 +1133,12 @@ export class AvatarInstance {
       this.relaxHands(0.12);
       if (this.headBone) {
         this.headBone.quaternion.slerp(scratchQuatIdentity, 0.10);
+      }
+      if (this.bones?.leftEye) {
+        this.bones.leftEye.quaternion.slerp(scratchQuatIdentity, 0.10);
+      }
+      if (this.bones?.rightEye) {
+        this.bones.rightEye.quaternion.slerp(scratchQuatIdentity, 0.10);
       }
       const spine = this.bones?.spine || this.vrm?.humanoid?.getNormalizedBoneNode('spine');
       if (spine) {

@@ -219,14 +219,16 @@ export class TrackedPerson {
     this.age++;
     this.totalTrackedFrames++;
     this.lastSeenMs = timestampMs;
-    this.confidence = 0.95;
+    const faceConf = (typeof detection.confidence === 'number') ? detection.confidence : 0.95;
+    this.confidence = faceConf;
 
     // Attach raw face detection data
     this.face = {
       detectionIndex: detection.detectionIndex,
       landmarks: detection.landmarks,
       blendshapes: detection.blendshapes,
-      transformationMatrix: detection.transformationMatrix
+      transformationMatrix: detection.transformationMatrix,
+      confidence: faceConf
     };
   }
 
@@ -401,7 +403,8 @@ export class PersonTracker {
         scale,
         landmarks,
         blendshapes: faceResult.blendshapes?.[i] || [],
-        transformationMatrix: faceResult.transformationMatrices?.[i] || []
+        transformationMatrix: faceResult.transformationMatrices?.[i] || [],
+        confidence: faceResult.confidences?.[i] ?? faceResult.confidence ?? 0.95
       });
     }
 
@@ -624,11 +627,14 @@ export class PersonTracker {
         } else if (this.tracks.size < this.maxPeople) {
           const newId = this.nextTrackId++;
           const newTrack = new TrackedPerson(newId, det.centroid, det.bbox, det.scale, timestampMs);
+          const initialConf = (typeof det.confidence === 'number') ? det.confidence : 0.95;
+          newTrack.confidence = initialConf;
           newTrack.face = {
             detectionIndex: det.detectionIndex,
             landmarks: det.landmarks,
             blendshapes: det.blendshapes,
-            transformationMatrix: det.transformationMatrix
+            transformationMatrix: det.transformationMatrix,
+            confidence: initialConf
           };
           this.tracks.set(newId, newTrack);
           this.totalTracksCreated++;
