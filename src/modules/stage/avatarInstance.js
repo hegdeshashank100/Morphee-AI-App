@@ -628,6 +628,7 @@ export class AvatarInstance {
       let torsoRoll = 0;
       let torsoYaw = 0;
       let rawRoll = 0;
+      let isCoherentLean = false;
 
       // Check if hips are visible for full torso inclination
       const hipsVisible = pHipL && pHipR && (pHipL.visibility ?? 1) > 0.50 && (pHipR.visibility ?? 1) > 0.50;
@@ -707,9 +708,9 @@ export class AvatarInstance {
         // Isolated shoulder tilt (|rawShoulderRoll| <= 5.5 deg, ~35mm delta) with
         // an upright or independently moving head is resting asymmetry (e.g. mouse hand).
         if (hasCol) {
-          const isCoherentLean = (Math.sign(rawShoulderRoll) === Math.sign(rawColRoll)) &&
-                                 (Math.abs(rawShoulderRoll) > THREE.MathUtils.degToRad(3.8)) &&
-                                 (Math.abs(rawColRoll) > THREE.MathUtils.degToRad(2.6));
+          isCoherentLean = (Math.sign(rawShoulderRoll) === Math.sign(rawColRoll)) &&
+                           (Math.abs(rawShoulderRoll) > THREE.MathUtils.degToRad(3.8)) &&
+                           (Math.abs(rawColRoll) > THREE.MathUtils.degToRad(2.6));
 
           if (isCoherentLean) {
             rawRoll = rawShoulderRoll * 0.60 + rawColRoll * 0.40;
@@ -728,12 +729,14 @@ export class AvatarInstance {
       // - Shoulder height delta up to 5.5° (~35mm) is typical desk/mouse resting posture.
       // - Standing hip sway up to 4.2° (~33mm) is natural contrapposto weight shift.
       let isRestingAsymmetry = false;
-      const restingRollThreshold = hipsVisible ? THREE.MathUtils.degToRad(4.2) : THREE.MathUtils.degToRad(5.5);
-      const restingColThreshold = THREE.MathUtils.degToRad(6.5);
+      if (!isCoherentLean) {
+        const restingRollThreshold = hipsVisible ? THREE.MathUtils.degToRad(4.2) : THREE.MathUtils.degToRad(5.5);
+        const restingColThreshold = THREE.MathUtils.degToRad(6.5);
 
-      if (Math.abs(rawRoll) < restingRollThreshold) {
-        if (!hasCol || Math.abs(rawColRoll) < restingColThreshold) {
-          isRestingAsymmetry = true;
+        if (Math.abs(rawRoll) < restingRollThreshold) {
+          if (!hasCol || Math.abs(rawColRoll) < restingColThreshold) {
+            isRestingAsymmetry = true;
+          }
         }
       }
 

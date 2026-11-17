@@ -138,6 +138,25 @@ const eulerD_chest = THREE.MathUtils.radToDeg(new THREE.Euler().setFromQuaternio
 check(eulerD_spine < -0.5, `Test D: Intentional left lean produces negative spine roll (got: ${eulerD_spine.toFixed(2)}°)`);
 check(eulerD_chest < -1.0, `Test D: Intentional left lean produces negative chest roll (got: ${eulerD_chest.toFixed(2)}°)`);
 
+// ── Test D2: Subtle 4.5° Intentional Left Lean (Seated, no hips) ──
+console.log('\n--- Test D2: Subtle 4.5° Intentional Left Lean ---');
+const avD2 = createAvatar('avD2', 'Hana');
+const lmsSubtleLeanLeft = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
+const rollRad45 = 4.5 * Math.PI / 180;
+const halfSpan = 0.18;
+lmsSubtleLeanLeft[11] = { x: halfSpan * Math.cos(rollRad45), y: -0.45 + halfSpan * Math.sin(rollRad45), z: 0, visibility: 0.95 };
+lmsSubtleLeanLeft[12] = { x: -halfSpan * Math.cos(rollRad45), y: -0.45 - halfSpan * Math.sin(rollRad45), z: 0, visibility: 0.95 };
+lmsSubtleLeanLeft[0] = { x: 0.20 * Math.sin(rollRad45), y: -0.45 - 0.20 * Math.cos(rollRad45), z: 0, visibility: 0.95 };
+lmsSubtleLeanLeft[23] = { x: 0, y: 0, z: 0, visibility: 0.05 };
+lmsSubtleLeanLeft[24] = { x: 0, y: 0, z: 0, visibility: 0.05 };
+
+for (let i = 0; i < 30; i++) {
+  avD2.updatePose({ worldLandmarks: lmsSubtleLeanLeft }, { alpha: 0.8 });
+}
+const eulerD2_spine = THREE.MathUtils.radToDeg(new THREE.Euler().setFromQuaternion(avD2.bones.spine.quaternion, 'YXZ').z);
+check(eulerD2_spine < -0.15, `Test D2: Subtle 4.5° left lean articulates spine cleanly (no frozen spine, got: ${eulerD2_spine.toFixed(2)}°)`);
+check(avD2._torsoRollCalibCount === 0, `Test D2: Subtle 4.5° left lean is NOT absorbed into calibration baseline (calibCount: ${avD2._torsoRollCalibCount})`);
+
 // ── Test E: Intentional Right Lean (Coherent lateral displacement) ──
 console.log('\n--- Test E: Intentional Right Lean (Coherent lateral displacement) ---');
 const avE = createAvatar('avE', 'Hana');
@@ -156,6 +175,23 @@ const eulerE_spine = THREE.MathUtils.radToDeg(new THREE.Euler().setFromQuaternio
 const eulerE_chest = THREE.MathUtils.radToDeg(new THREE.Euler().setFromQuaternion(avE.bones.chest.quaternion, 'YXZ').z);
 check(eulerE_spine > 0.5, `Test E: Intentional right lean produces positive spine roll (got: ${eulerE_spine.toFixed(2)}°)`);
 check(eulerE_chest > 1.0, `Test E: Intentional right lean produces positive chest roll (got: ${eulerE_chest.toFixed(2)}°)`);
+
+// ── Test E2: Subtle 4.5° Intentional Right Lean (Seated, no hips) ──
+console.log('\n--- Test E2: Subtle 4.5° Intentional Right Lean ---');
+const avE2 = createAvatar('avE2', 'Hana');
+const lmsSubtleLeanRight = new Array(33).fill(null).map(() => ({ x: 0, y: 0, z: 0, visibility: 0.95 }));
+lmsSubtleLeanRight[11] = { x: halfSpan * Math.cos(-rollRad45), y: -0.45 + halfSpan * Math.sin(-rollRad45), z: 0, visibility: 0.95 };
+lmsSubtleLeanRight[12] = { x: -halfSpan * Math.cos(-rollRad45), y: -0.45 - halfSpan * Math.sin(-rollRad45), z: 0, visibility: 0.95 };
+lmsSubtleLeanRight[0] = { x: 0.20 * Math.sin(-rollRad45), y: -0.45 - 0.20 * Math.cos(-rollRad45), z: 0, visibility: 0.95 };
+lmsSubtleLeanRight[23] = { x: 0, y: 0, z: 0, visibility: 0.05 };
+lmsSubtleLeanRight[24] = { x: 0, y: 0, z: 0, visibility: 0.05 };
+
+for (let i = 0; i < 30; i++) {
+  avE2.updatePose({ worldLandmarks: lmsSubtleLeanRight }, { alpha: 0.8 });
+}
+const eulerE2_spine = THREE.MathUtils.radToDeg(new THREE.Euler().setFromQuaternion(avE2.bones.spine.quaternion, 'YXZ').z);
+check(eulerE2_spine > 0.15, `Test E2: Subtle 4.5° right lean articulates spine cleanly (no frozen spine, got: ${eulerE2_spine.toFixed(2)}°)`);
+check(avE2._torsoRollCalibCount === 0, `Test E2: Subtle 4.5° right lean is NOT absorbed into calibration baseline (calibCount: ${avE2._torsoRollCalibCount})`);
 
 // ── Test F: Return to Neutral (Smooth return without residual tilt) ──
 console.log('\n--- Test F: Return to Neutral (No residual tilt) ---');
