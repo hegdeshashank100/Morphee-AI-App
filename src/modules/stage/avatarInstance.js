@@ -700,27 +700,69 @@ export class AvatarInstance {
           torsoPitch = pitchFromPose * 0.50;
         }
 
-        // Seated lateral roll: shoulder height difference
-        rawRoll = rawShoulderRoll;
+        // Seated lateral roll:
+        // Distinguish resting shoulder asymmetry from genuine lateral torso lean.
+        // In seated mode, an intentional lean causes coherent lateral inclination:
+        // the head and shoulders displace laterally in the same direction.
+        // Isolated shoulder tilt (|rawShoulderRoll| <= 5.5 deg, ~35mm delta) with
+        // an upright or independently moving head is resting asymmetry (e.g. mouse hand).
+        if (hasCol) {
+          const isCoherentLean = (Math.sign(rawShoulderRoll) === Math.sign(rawColRoll)) &&
+                                 (Math.abs(rawShoulderRoll) > THREE.MathUtils.degToRad(3.8)) &&
+                                 (Math.abs(rawColRoll) > THREE.MathUtils.degToRad(2.6));
+
+          if (isCoherentLean) {
+            rawRoll = rawShoulderRoll * 0.60 + rawColRoll * 0.40;
+          } else {
+            rawRoll = rawShoulderRoll;
+          }
+        } else {
+          rawRoll = rawShoulderRoll;
+        }
       }
 
       // ── Anatomical Spine Column Gating & Resting Asymmetry Rejection ──
-      // Evaluates the vertical alignment of the head/neck relative to the mid-shoulder.
-      // In upright posture, whether standing or seated, the head is centered directly over the sternum.
-      // Minor lateral tilt (|rawRoll| < 4.8 deg) under an upright head column (|rawColRoll| < 2.5 deg)
-      // and moderate shoulder tilt (|rawShoulderRoll| < 4.8 deg) is geometrically confirmed as resting
-      // asymmetry (e.g. arm on mouse/armrest, natural spinal tilt, or noisy hip landmark extrapolation).
+      // Evaluates whether the user's upper body is in a natural resting posture.
+      // In upright posture, whether standing or seated:
+      // - Head tilt / offset up to 6.5° (~23mm at head height) is normal conversational posture.
+      // - Shoulder height delta up to 5.5° (~35mm) is typical desk/mouse resting posture.
+      // - Standing hip sway up to 4.2° (~33mm) is natural contrapposto weight shift.
       let isRestingAsymmetry = false;
-      if (hasCol && Math.abs(rawColRoll) < THREE.MathUtils.degToRad(2.5) && Math.abs(rawShoulderRoll) < THREE.MathUtils.degToRad(4.8)) {
-        isRestingAsymmetry = true;
+      const restingRollThreshold = hipsVisible ? THREE.MathUtils.degToRad(4.2) : THREE.MathUtils.degToRad(5.5);
+      const restingColThreshold = THREE.MathUtils.degToRad(6.5);
+
+      if (Math.abs(rawRoll) < restingRollThreshold) {
+        if (!hasCol || Math.abs(rawColRoll) < restingColThreshold) {
+          isRestingAsymmetry = true;
+        }
       }
 
+      // ── Adaptive Neutral Posture Baseline Calibration ──
+      // Calibrates on stable resting frames so user's individual desk ergonomics,
+      // chair height, or camera tilt maps to perfect vertical uprightness.
+      if (!this._torsoRollCalibrated) {
+        if (isRestingAsymmetry && Math.abs(rawRoll) < THREE.MathUtils.degToRad(6.0)) {
+          this._torsoRollCalibCount++;
+          const calibAlpha = 1.0 / Math.min(this._torsoRollCalibCount, 40);
+          this._torsoRollBaseline += (rawRoll - this._torsoRollBaseline) * calibAlpha;
+          if (this._torsoRollCalibCount >= 40) {
+            this._torsoRollCalibrated = true;
+          }
+        }
+      } else if (isRestingAsymmetry) {
+        // Slow background adaptation during resting state (tau ~30s at 30fps)
+        this._torsoRollBaseline += (rawRoll - this._torsoRollBaseline) * 0.001;
+      }
+
+      // Center rawRoll around calibrated resting baseline
+      const effectiveRoll = rawRoll - (this._torsoRollCalibrated ? this._torsoRollBaseline : 0);
+
       if (!isRestingAsymmetry) {
-        const rollDeadband = hipsVisible ? THREE.MathUtils.degToRad(2.2) : THREE.MathUtils.degToRad(2.6);
-        if (Math.abs(rawRoll) > rollDeadband) {
-          const excess = Math.abs(rawRoll) - rollDeadband;
+        const rollDeadband = hipsVisible ? THREE.MathUtils.degToRad(2.4) : THREE.MathUtils.degToRad(3.0);
+        if (Math.abs(effectiveRoll) > rollDeadband) {
+          const excess = Math.abs(effectiveRoll) - rollDeadband;
           const maxRoll = hipsVisible ? THREE.MathUtils.degToRad(20) : THREE.MathUtils.degToRad(18);
-          torsoRoll = Math.sign(rawRoll) * Math.min(maxRoll, excess * 1.15);
+          torsoRoll = Math.sign(effectiveRoll) * Math.min(maxRoll, excess * 1.15);
         }
       }
 
@@ -777,9 +819,9 @@ export class AvatarInstance {
         if (shoulderBone) {
           const pSh = side === 'left' ? scratchShoulderLeft : scratchShoulderRight;
           const elevation = (scratchVecA.y - pSh.y);
-          const SHRUG_DEADZONE = 0.012; // 12mm deadzone ignores resting shoulder asymmetry
+          const SHRUG_DEADZONE = 0.016; // 16mm deadzone ignores resting shoulder asymmetry (<32mm delta)
           let shrugAngle = 0;
-          if (!isRestingAsymmetry && Math.abs(elevation) > SHRUG_DEADZONE) {
+          if (Math.abs(elevation) > SHRUG_DEADZONE) {
             const effElevation = Math.sign(elevation) * (Math.abs(elevation) - SHRUG_DEADZONE);
             shrugAngle = THREE.MathUtils.clamp(effElevation * 1.0, THREE.MathUtils.degToRad(-8), THREE.MathUtils.degToRad(20));
           }

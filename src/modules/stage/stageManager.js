@@ -310,6 +310,9 @@ export class StageManager {
       this.scene.add(avatar.vrm.scene);
     }
     avatar.visible = true;
+    if (typeof avatar.resetTorsoCalibration === 'function') {
+      avatar.resetTorsoCalibration();
+    }
     this.trackAvatars.set(trackId, avatar);
     this.avatars.set(`track_${trackId}`, avatar);
 
