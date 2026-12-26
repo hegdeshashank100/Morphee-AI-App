@@ -354,7 +354,10 @@ export class InferenceScheduler {
       dropFactor = 1.0 + Math.min(1.5, this._droppedFramesRatio * 2.0);
     }
 
-    const targetStress = Math.max(trackFactor, latencyFactor * dropFactor);
+    // Dropped frames are normal with one-frame-in-flight (camera faster than inference),
+    // so they only count as stress when latency is also high.
+    const loadFactor = latencyFactor > 1.0 ? latencyFactor * dropFactor : 1.0;
+    const targetStress = Math.max(trackFactor, loadFactor);
 
     // Hysteresis logic:
     // Degrade quickly (< 150ms) to relieve worker backlog and protect render pacing.

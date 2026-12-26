@@ -336,6 +336,8 @@ export class MultiPersonHUD {
 
     const trackingMode = options.trackingMode || this._trackingMode;
     const maxPeople = options.maxPeople || 4;
+    this._trackingMode = trackingMode;
+    this._lastMaxPeople = maxPeople;
     const bodyTracking = options.bodyTracking !== false;
     const handTracking = options.handTracking !== false;
     const telemetry = options.telemetry || null;
@@ -629,7 +631,7 @@ export class MultiPersonHUD {
   /**
    * Cleanly reset HUD display to empty/idle.
    */
-  reset() {
+  reset(options = {}) {
     this._singleCardLastState = null;
     if (this._singlePersonBar) this._singlePersonBar.style.display = 'none';
     if (this._cardsContainer) this._cardsContainer.style.display = 'none';
@@ -639,8 +641,12 @@ export class MultiPersonHUD {
         this._cardPool[i].element.style.display = 'none';
       }
     }
-    const popEl = document.getElementById('hudPopulationPill');
-    if (popEl) popEl.textContent = '0 / 4 ACTIVE';
+    const maxPeople = options.maxPeople ?? this._lastMaxPeople ?? 4;
+    const popEl = this._popEl || document.getElementById('hudPopulationPill');
+    if (popEl) {
+      popEl.textContent = `0 / ${maxPeople} ACTIVE`;
+      popEl.classList.remove('pop-full');
+    }
   }
 }
 

@@ -305,10 +305,88 @@ if (typeof window !== 'undefined') {
 }
 
 // ────────────────────────────────────────────────
+// FEATURE FLAGS
+// ────────────────────────────────────────────────
+// Set to 1 for single-person only, 2 to support up to 2 people, or 8 for full capacity.
+const MAX_SUPPORTED_PEOPLE = 2;
+// Set to true to re-enable all female avatar definitions in the gallery.
+const FEMALE_AVATARS_ENABLED = false;
+// Female avatars kept enabled while FEMALE_AVATARS_ENABLED is false (never set as default).
+const ENABLED_FEMALE_AVATAR_IDS = new Set(['avatar_shibu', 'avatar_victoria']);
+
+const getEffectiveTrackingMode = () => (MAX_SUPPORTED_PEOPLE <= 1 ? 'single' : settingsManager.get('trackingMode'));
+const getEffectiveMaxPeople = () => {
+  const configured = parseInt(settingsManager.get('maxPeople'), 10) || MAX_SUPPORTED_PEOPLE;
+  return Math.max(1, Math.min(MAX_SUPPORTED_PEOPLE, configured));
+};
+
+// ────────────────────────────────────────────────
 // SETTINGS INITIALIZATION & SUBSCRIPTIONS
 // ────────────────────────────────────────────────
 // 1. Establish two-way binding between UI elements and settingsManager
 settingsManager.bindUI(document);
+
+// Enforce MAX_SUPPORTED_PEOPLE cap without overwriting saved localStorage preferences
+if (MAX_SUPPORTED_PEOPLE <= 1) {
+  settingsManager.set('trackingMode', 'single', { skipPersist: true });
+  settingsManager.set('maxPeople', 1, { skipPersist: true });
+  document.querySelectorAll('[data-setting="trackingMode"], [data-setting="maxPeople"], #trackingModeSelect, #maxPeopleSelect').forEach((el) => {
+    el.disabled = true;
+    el.title = 'Multi-person tracking is currently disabled';
+  });
+} else {
+  const clampedMax = getEffectiveMaxPeople();
+  if (settingsManager.get('maxPeople') !== clampedMax) {
+    settingsManager.set('maxPeople', clampedMax, { skipPersist: true });
+  }
+  document.querySelectorAll('[data-setting="maxPeople"], #maxPeopleSelect').forEach((selectEl) => {
+    selectEl.disabled = false;
+    selectEl.title = `Supports up to ${MAX_SUPPORTED_PEOPLE} people`;
+    if (selectEl.options) {
+      for (const opt of selectEl.options) {
+        const overCap = parseInt(opt.value, 10) > MAX_SUPPORTED_PEOPLE;
+        opt.disabled = overCap;
+        opt.title = overCap ? `Currently capped at ${MAX_SUPPORTED_PEOPLE} people` : '';
+      }
+    }
+  });
+  document.querySelectorAll('[data-setting="trackingMode"], #trackingModeSelect').forEach((selectEl) => {
+    selectEl.disabled = false;
+    selectEl.title = '';
+  });
+}
+if (multiPersonHud) {
+  multiPersonHud.update([], avatarAssignmentManager, {
+    trackingMode: getEffectiveTrackingMode(),
+    maxPeople: getEffectiveMaxPeople(),
+    bodyTracking: settingsManager.get('bodyTracking'),
+    handTracking: settingsManager.get('handTracking'),
+    telemetry: performanceManager.getTelemetry()
+  });
+}
+
+// Remove female avatars at runtime when disabled (keeps VRM files & registry defaults intact),
+// except any explicitly allowlisted IDs in ENABLED_FEMALE_AVATAR_IDS.
+if (!FEMALE_AVATARS_ENABLED) {
+  let keptFemaleCount = 0;
+  for (const def of avatarRegistry.getAll()) {
+    const pres = String(def.presentation || def.gender || '').toLowerCase();
+    if (pres === 'female') {
+      if (ENABLED_FEMALE_AVATAR_IDS.has(def.id)) {
+        keptFemaleCount++;
+      } else {
+        avatarRegistry.unregister(def.id);
+      }
+    }
+  }
+  document.querySelectorAll('.filter-btn[data-filter="female"]').forEach((btn) => {
+    btn.style.display = keptFemaleCount > 0 ? '' : 'none';
+  });
+  const firstMaleId = avatarRegistry.getAll().find(
+    (def) => String(def.presentation || def.gender || '').toLowerCase() === 'male'
+  )?.id || 'avatar_c';
+  avatarCache.defaultAvatarId = firstMaleId;
+}
 
 // 2. Synchronize PerformanceManager, RenderScheduler & InferenceScheduler with initial settings
 const initialTargetFps = settingsManager.get('targetFps');
@@ -374,8 +452,14 @@ performanceManager.onTierChanged = ({ currentTier, config }) => {
   if (mTier) mTier.textContent = `${performanceManager.mode === 'AUTO' ? 'AUTO · ' : ''}${currentTier}`;
 };
 
-// Track which model is currently selected
-let currentModelId = settingsManager.get('defaultAvatarId') || avatarRegistry.getAll()[0]?.id || 'avatar_b';
+// Track which model is currently selected (keep a male avatar as default when female avatars are limited)
+const savedDefaultAvatarId = settingsManager.get('defaultAvatarId');
+const fallbackDefaultId = avatarRegistry.getAll().find(
+  (def) => String(def.presentation || def.gender || '').toLowerCase() === 'male'
+)?.id || avatarRegistry.getAll()[0]?.id || 'avatar_c';
+let currentModelId = (savedDefaultAvatarId && avatarRegistry.has(savedDefaultAvatarId))
+  ? savedDefaultAvatarId
+  : fallbackDefaultId;
 avatarAssignmentManager.setDefaultAvatarId(currentModelId);
 
 const galleryNotification = document.getElementById('galleryNotification');
@@ -673,7 +757,7 @@ const workerManager = new WorkerManager({
 
 const tracker = new LandmarkTracker();
 const bodyTracker = new BodyTracker();
-const personTracker = new PersonTracker();
+const personTracker = new PersonTracker({ maxPeople: getEffectiveMaxPeople() });
 let running = false;
 let stream = null;
 
@@ -685,14 +769,19 @@ if (typeof window !== 'undefined') {
 }
 
 settingsManager.on('maxPeople', async (val) => {
-  const currentMode = settingsManager.get('trackingMode');
-  const effectiveCapacity = currentMode === 'single' ? 1 : val;
+  if (val > MAX_SUPPORTED_PEOPLE) {
+    settingsManager.set('maxPeople', MAX_SUPPORTED_PEOPLE, { skipPersist: true });
+    return;
+  }
+  const currentMode = getEffectiveTrackingMode();
+  const effectiveMaxPeople = getEffectiveMaxPeople();
+  const effectiveCapacity = currentMode === 'single' ? 1 : effectiveMaxPeople;
 
   if (workerManager.status === 'READY') {
     if (currentMode === 'single') {
-      workerManager.setTrackingMode('single', val);
+      workerManager.setTrackingMode('single', effectiveMaxPeople);
     } else {
-      workerManager.setMaxPeople(val);
+      workerManager.setMaxPeople(effectiveMaxPeople);
     }
   }
   if (tracker && tracker.landmarker) {
@@ -704,18 +793,23 @@ settingsManager.on('maxPeople', async (val) => {
     console.log(`[Morphee AI] BodyTracker capacity updated to ${effectiveCapacity} people (${effectiveCapacity} poses, ${effectiveCapacity * 2} hands).`);
   }
   if (personTracker) {
-    personTracker.setMaxPeople(val);
+    personTracker.setMaxPeople(effectiveMaxPeople);
   }
 });
 
 settingsManager.on('trackingMode', async (mode) => {
-  const configuredMaxPeople = settingsManager.get('maxPeople') || 4;
-  const targetCapacity = mode === 'single' ? 1 : configuredMaxPeople;
+  if (MAX_SUPPORTED_PEOPLE <= 1 && mode !== 'single') {
+    settingsManager.set('trackingMode', 'single', { skipPersist: true });
+    return;
+  }
+  const effectiveMode = getEffectiveTrackingMode();
+  const configuredMaxPeople = getEffectiveMaxPeople();
+  const targetCapacity = effectiveMode === 'single' ? 1 : configuredMaxPeople;
 
-  console.log(`[Morphee AI] Tracking mode changed to '${mode}'. Dynamic capacity: ${targetCapacity} person(s).`);
+  console.log(`[Morphee AI] Tracking mode changed to '${effectiveMode}'. Dynamic capacity: ${targetCapacity} person(s).`);
 
   if (workerManager.status === 'READY') {
-    workerManager.setTrackingMode(mode, configuredMaxPeople);
+    workerManager.setTrackingMode(effectiveMode, configuredMaxPeople);
   }
   if (tracker && tracker.landmarker) {
     await tracker.setMaxFaces(targetCapacity);
@@ -783,8 +877,8 @@ async function startCamera() {
   startBtn.disabled = true;
   setStatus('Starting camera…');
   try {
-    const maxPeople = settingsManager.get('maxPeople');
-    const trackingMode = settingsManager.get('trackingMode');
+    const maxPeople = getEffectiveMaxPeople();
+    const trackingMode = getEffectiveTrackingMode();
     const effectiveCapacity = trackingMode === 'single' ? 1 : maxPeople;
 
     // Attempt to initialize background inference worker
@@ -799,10 +893,10 @@ async function startCamera() {
           wasmPath,
           models: { face: faceModel, pose: poseModel, hand: handModel },
           delegate: gpuInfo.delegate,
-          maxPeople
+          maxPeople: effectiveCapacity
         });
         if (trackingMode === 'single') {
-          workerManager.setTrackingMode('single', maxPeople);
+          workerManager.setTrackingMode('single', effectiveCapacity);
         }
         console.log(`[Morphee AI] WorkerManager initialized with ${workerManager.activeDelegate} delegate (capacity: ${effectiveCapacity}).`);
         updateActiveInferenceDelegate(workerManager.activeDelegate);
@@ -904,7 +998,29 @@ function stopCamera() {
   inferenceScheduler.reset();
   if (personTracker) personTracker.reset();
   if (avatarAssignmentManager) avatarAssignmentManager.reset();
-  if (multiPersonHud) multiPersonHud.reset();
+  lastFaceResult = null;
+  lastBodyResult = { poses: [], hands: [], poseCount: 0, handCount: 0 };
+  lastTrackingOutput = { trackedPersons: [], diagnostics: {} };
+  lastTrackingMs = 0;
+  lastAssignmentMs = 0;
+  if (multiPersonHud) {
+    multiPersonHud.reset({
+      maxPeople: getEffectiveMaxPeople(),
+      trackingMode: getEffectiveTrackingMode()
+    });
+  }
+  if (fpsPill) fpsPill.textContent = '-- FPS';
+  if (mInfer) mInfer.textContent = '--';
+  if (mPose) mPose.textContent = '--';
+  if (mBody) mBody.textContent = '0 pose · 0 hands';
+  if (stripRenderFps) stripRenderFps.textContent = '-- FPS';
+  if (stripFrameTime) stripFrameTime.textContent = '-- ms';
+  if (stripInference) stripInference.textContent = '-- ms';
+  if (stripInferenceFps) stripInferenceFps.textContent = '-- Hz';
+  if (stripTracking) stripTracking.textContent = '-- ms';
+  if (stripAvatar) stripAvatar.textContent = '-- ms';
+  if (stripSkipped) stripSkipped.textContent = '0';
+  if (stripTracks) stripTracks.textContent = '0 active';
   // Restart standalone render loop so avatar remains visible
   faceRenderer.stageManager.startRenderLoop();
   setStatus('Stopped.');
@@ -1127,7 +1243,7 @@ function loop() {
   // Previous formula `1 - (smoothing / 100)` caused alpha=0 at 100%, freezing the avatar.
   // New formula guarantees alpha ∈ [0.05, 1.0] — avatar always responds.
   const alpha = Math.max(0.05, 1 - (smoothing / 100));
-  const trackingMode = settingsManager.get('trackingMode');
+  const trackingMode = getEffectiveTrackingMode();
   const bodyTracking = settingsManager.get('bodyTracking');
   const handTracking = settingsManager.get('handTracking');
   const headPoseEnabled = settingsManager.get('headPose');
@@ -1358,7 +1474,7 @@ function loop() {
     // Real-time Multi-Person Stage HUD update
     multiPersonHud.update(trackedPersons, avatarAssignmentManager, {
       trackingMode,
-      maxPeople: settingsManager.get('maxPeople'),
+      maxPeople: getEffectiveMaxPeople(),
       bodyTracking: settingsManager.get('bodyTracking'),
       handTracking: settingsManager.get('handTracking'),
       isHandSkipped: bodyResult.isHandSkipped === true,

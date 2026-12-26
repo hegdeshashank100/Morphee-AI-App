@@ -65,6 +65,7 @@ export class StageManager {
     this.controls.update();
 
     this._setupLights();
+    this._setupStageEnvironment();
 
     // Map of active AvatarInstance objects: Map<string, AvatarInstance>
     this.avatars = new Map();
@@ -114,21 +115,225 @@ export class StageManager {
     this._scratchGroupMax = new THREE.Vector3();
     this._scratchGroupCenter = new THREE.Vector3();
 
+    // Dynamic 3D environment state (interpolated smoothly in _tickCore)
+    this._envTargetScaleX = 1.0;
+    this._envTargetScaleZ = 1.0;
+    this._envTargetCenterX = 0.0;
+    this._envTargetGroupActive = 0.0; // 0 = solo studio, 1 = multi-person stage
+    this._envCurrentGroupActive = 0.0;
+    this._envCurrentCenterX = 0.0;
+    this._envActiveTargets = []; // Array<{ trackId, x, z }>
+
     this._resizeHandler = () => this.resize();
     window.addEventListener('resize', this._resizeHandler);
   }
 
   _setupLights() {
-    const key = new THREE.DirectionalLight(0xffffff, 1.6);
-    key.position.set(0.6, 1.6, 1);
-    this.scene.add(key);
+    this._keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
+    this._keyLight.position.set(0.6, 1.6, 1);
+    this.scene.add(this._keyLight);
 
-    const fill = new THREE.DirectionalLight(0x9fd8ff, 0.5);
-    fill.position.set(-0.8, 1.2, 0.4);
-    this.scene.add(fill);
+    this._fillLight = new THREE.DirectionalLight(0x9fd8ff, 0.5);
+    this._fillLight.position.set(-0.8, 1.2, 0.4);
+    this.scene.add(this._fillLight);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.7);
-    this.scene.add(ambient);
+    this._rimLight = new THREE.DirectionalLight(0x6ee7de, 0.45);
+    this._rimLight.position.set(0.0, 1.65, -1.6);
+    this.scene.add(this._rimLight);
+
+    this._ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    this.scene.add(this._ambientLight);
+  }
+
+  /**
+   * Builds a lightweight, translucent procedural 3D studio stage environment
+   * that expands smoothly when 2+ people appear (zero external assets, zero GC).
+   * @private
+   */
+  _setupStageEnvironment() {
+    this._envDisposables = [];
+    this._envGroup = new THREE.Group();
+    this._envGroup.name = 'morphee_stage_env';
+    this.scene.add(this._envGroup);
+
+    // 1. Subtle circular studio floor disc (transparent so radial backdrop shines through)
+    const floorGeo = new THREE.CircleGeometry(1.15, 64);
+    const floorMat = new THREE.MeshBasicMaterial({
+      color: 0x0f1f1d,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false
+    });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.rotation.x = -Math.PI * 0.5;
+    floorMesh.position.y = 0.001;
+    this._envGroup.add(floorMesh);
+    this._envDisposables.push(floorGeo, floorMat);
+
+    // 2. Crisp studio perimeter ring
+    const ringGeo = new THREE.RingGeometry(1.11, 1.15, 64);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x4fd1c5,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+    ringMesh.rotation.x = -Math.PI * 0.5;
+    ringMesh.position.y = 0.003;
+    this._envGroup.add(ringMesh);
+    this._envRingMat = ringMat;
+    this._envDisposables.push(ringGeo, ringMat);
+
+    // 3. Subtle perspective grid for spatial depth
+    const grid = new THREE.GridHelper(3.2, 12, 0x2c6b64, 0x162b29);
+    grid.position.y = 0.002;
+    if (Array.isArray(grid.material)) {
+      grid.material.forEach((m) => {
+        m.transparent = true;
+        m.opacity = 0.22;
+        m.depthWrite = false;
+        this._envDisposables.push(m);
+      });
+    } else if (grid.material) {
+      grid.material.transparent = true;
+      grid.material.opacity = 0.22;
+      grid.material.depthWrite = false;
+      this._envDisposables.push(grid.material);
+    }
+    if (grid.geometry) this._envDisposables.push(grid.geometry);
+    this._envGrid = grid;
+    this._envGroup.add(grid);
+
+    // 4. Subtle background horizon light bar (frames 1 vs 2 people cleanly in camera view)
+    const backdropBarGeo = new THREE.PlaneGeometry(1.6, 0.018);
+    const backdropBarMat = new THREE.MeshBasicMaterial({
+      color: 0x4fd1c5,
+      transparent: true,
+      opacity: 0.20,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    this._envBackdropBar = new THREE.Mesh(backdropBarGeo, backdropBarMat);
+    this._envBackdropBar.position.set(0, 0.85, -1.05);
+    this.scene.add(this._envBackdropBar);
+    this._envBackdropBarMat = backdropBarMat;
+    this._envDisposables.push(backdropBarGeo, backdropBarMat);
+
+    // 5. Soft translucent studio backdrop glow halo behind the stage
+    const haloGeo = new THREE.RingGeometry(0.62, 0.65, 64);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0x4fd1c5,
+      transparent: true,
+      opacity: 0.14,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    this._envHalo = new THREE.Mesh(haloGeo, haloMat);
+    this._envHalo.position.set(0, 1.18, -1.25);
+    this.scene.add(this._envHalo);
+    this._envHaloMat = haloMat;
+    this._envDisposables.push(haloGeo, haloMat);
+
+    // 6. Pre-allocated per-person halos behind each avatar (up to 8 tracks)
+    const SPOT_COLORS = [0x4fd1c5, 0x9f7aea, 0xf6ad55, 0xf687b3];
+    this._spotRings = [];
+    for (let i = 0; i < 8; i++) {
+      const sGeo = new THREE.RingGeometry(0.30, 0.315, 64);
+      const sMat = new THREE.MeshBasicMaterial({
+        color: SPOT_COLORS[i % SPOT_COLORS.length],
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const sMesh = new THREE.Mesh(sGeo, sMat);
+      sMesh.visible = false;
+      this.scene.add(sMesh);
+      this._spotRings.push({ mesh: sMesh, mat: sMat, trackId: null });
+      this._envDisposables.push(sGeo, sMat);
+    }
+  }
+
+  /**
+   * Smoothly adapts studio stage geometry, floor rings, and 3-point lighting
+   * between single-person and multi-person layouts.
+   * @private
+   */
+  _updateStageEnvironment(dt = 0.016) {
+    if (!this._envGroup) return;
+    const lerpAlpha = Math.min(1.0, dt * 4.5);
+
+    this._envCurrentGroupActive += (this._envTargetGroupActive - this._envCurrentGroupActive) * lerpAlpha;
+    this._envCurrentCenterX += (this._envTargetCenterX - this._envCurrentCenterX) * lerpAlpha;
+    const g = this._envCurrentGroupActive;
+
+    // Expand floor disc & grid smoothly for dual/multi-person stage
+    this._envGroup.position.x = this._envCurrentCenterX;
+    this._envGroup.scale.x += (this._envTargetScaleX - this._envGroup.scale.x) * lerpAlpha;
+    this._envGroup.scale.z += (this._envTargetScaleZ - this._envGroup.scale.z) * lerpAlpha;
+    if (this._envRingMat) {
+      this._envRingMat.opacity = 0.28 + 0.16 * g;
+    }
+
+    // Widen & brighten backdrop horizon bar and framing halo
+    if (this._envBackdropBar) {
+      this._envBackdropBar.position.x = this._envCurrentCenterX;
+      this._envBackdropBar.scale.x = 1.0 + 0.85 * g;
+      if (this._envBackdropBarMat) {
+        this._envBackdropBarMat.opacity = 0.18 + 0.18 * g;
+      }
+    }
+    if (this._envHalo) {
+      this._envHalo.position.x = this._envCurrentCenterX;
+      this._envHalo.scale.x = 1.0 + 0.65 * g;
+      this._envHalo.scale.y = 1.0 + 0.22 * g;
+      if (this._envHaloMat) {
+        this._envHaloMat.opacity = 0.12 * (1.0 - g);
+      }
+    }
+
+    // Adaptive 3-point lighting tracks group midpoint and opens fill/rim for 2+ people
+    if (this._keyLight) {
+      this._keyLight.position.x = this._envCurrentCenterX + (0.6 + 0.45 * g);
+      this._keyLight.intensity = 1.6 + 0.15 * g;
+    }
+    if (this._fillLight) {
+      this._fillLight.position.x = this._envCurrentCenterX - (0.8 + 0.55 * g);
+      this._fillLight.intensity = 0.5 + 0.28 * g;
+    }
+    if (this._rimLight) {
+      this._rimLight.position.x = this._envCurrentCenterX;
+      this._rimLight.intensity = 0.45 + 0.30 * g;
+    }
+
+    // Per-person halos: each track keeps its own ring and colour
+    if (this._spotRings) {
+      const targets = g > 0.01 ? (this._envActiveTargets || []) : [];
+      for (const ring of this._spotRings) {
+        if (ring.trackId !== null && !targets.some(t => t.trackId === ring.trackId) && ring.mat.opacity === 0) {
+          ring.trackId = null;
+          ring.mesh.visible = false;
+        }
+      }
+      for (const t of targets) {
+        if (!this._spotRings.some(r => r.trackId === t.trackId)) {
+          const free = this._spotRings.find(r => r.trackId === null);
+          if (free) free.trackId = t.trackId;
+        }
+      }
+      for (const ring of this._spotRings) {
+        if (ring.trackId === null) continue;
+        const t = targets.find(x => x.trackId === ring.trackId);
+        if (t) {
+          ring.mesh.visible = true;
+          ring.mesh.position.set(t.x, 1.35, (t.z || 0) - 0.4);
+        }
+        ring.mat.opacity += ((t ? 0.35 * g : 0) - ring.mat.opacity) * lerpAlpha;
+        if (!t && ring.mat.opacity < 0.01) ring.mat.opacity = 0;
+      }
+    }
   }
 
   resize() {
@@ -196,8 +401,8 @@ export class StageManager {
         this.controls = new OrbitControls(this.camera, this.renderer.domElement);
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.08;
-        this.controls.minDistance = 0.3;
-        this.controls.maxDistance = 4.0;
+        this.controls.minDistance = 0.5;
+        this.controls.maxDistance = 10.0;
         this.controls.target.copy(this.defaultCamTarget);
       }
     } catch (err) {
@@ -206,10 +411,10 @@ export class StageManager {
         domElement: this.canvas,
         pixelRatio: currentRatio,
         antialias,
-        setSize: () => {},
+        setSize: () => { },
         setPixelRatio: (r) => { this.renderer.pixelRatio = r; },
         getPixelRatio: () => this.renderer.pixelRatio,
-        render: () => {},
+        render: () => { },
         dispose: () => { this.renderer.disposed = true; }
       };
     }
@@ -433,12 +638,24 @@ export class StageManager {
 
     // ── Population change detection for hysteresis ──
     if (count !== (this._lastPopulation ?? 0)) {
-      const expanding = count > (this._lastPopulation ?? 0);
+      const prevPop = this._lastPopulation ?? 0;
+      const expanding = count > prevPop;
       this._lastPopulationChangeMs = now;
       this._lastPopulation = count;
       // Use fast alpha for expansion, slow for contraction
       this._currentLerpAlpha = expanding ? cfg.expandLerpAlpha : cfg.contractLerpAlpha;
       this._framingDirty = true;
+
+      // When transitioning between solo and multi-person, resume auto-framing unless user orbited
+      if (this._cameraState && this._cameraState.mode === 'MANUAL') {
+        const hasOrbited = Math.abs(this._cameraState.orbitYaw || 0) > 0.05 ||
+          Math.abs(this._cameraState.orbitPitch || 0) > 0.05;
+        const hasZoomed = Math.abs((this._cameraState.zoom ?? 1) - 1) > 0.05;
+        if (trackingMode !== 'single' && !hasOrbited && !hasZoomed &&
+          ((prevPop <= 1 && count >= 2) || (prevPop >= 2 && count <= 1))) {
+          this._cameraState.setAuto();
+        }
+      }
     }
 
     // ── Single-Person Mode or Single Avatar active ──
@@ -449,14 +666,21 @@ export class StageManager {
         // Smoothly return to center stage (0, 0, 0)
         const curX = primary.stagePosition.x;
         const newX = curX * 0.85; // Exponential decay to 0
-        primary.setStagePosition(newX, 0, 0);
+        primary.setStagePosition(newX, 0, primary.stagePosition.z * 0.85);
       }
       if (trackingMode === 'single') {
         for (let i = 1; i < activeAvatars.length; i++) {
           activeAvatars[i].avatar.visible = false;
         }
       }
-      // Single-person framing: return to default camera position
+      // Single-person environment & framing: compact centered stage
+      this._envTargetGroupActive = 0.0;
+      this._envTargetScaleX = 1.0;
+      this._envTargetScaleZ = 1.0;
+      this._envTargetCenterX = 0.0;
+      this._envActiveTargets = primary
+        ? [{ trackId: activeAvatars[0]?.person?.trackId ?? 1, x: primary.stagePosition.x, z: primary.stagePosition.z }]
+        : [];
       this._targetCamPos.set(this.defaultCamPos.x, this.defaultCamPos.y, this.defaultCamPos.z);
       this._targetCamLookAt.set(this.defaultCamTarget.x, this.defaultCamTarget.y, this.defaultCamTarget.z);
       this._targetCamZ = this.defaultCamPos.z;
@@ -470,8 +694,12 @@ export class StageManager {
 
     // ── Multi-Avatar Mode: Layout based on physical horizontal position ──
     // Synchronize with mirrored camera: left on camera corresponds to left on stage (-X)
-    const SPREAD_FACTOR = 2.4;
-    const MIN_SEPARATION = 0.55;
+    const SPREAD_FACTOR = count === 2 ? 1.55 : 2.1;
+    const MIN_SEPARATION = count === 2 ? 0.68 : 0.58;
+    const MAX_PAIR_SEPARATION = 1.05;
+
+    // Face size is a rough depth cue: the largest face is the nearest person
+    const nearest = Math.max(...activeAvatars.map(i => i.person.scale || 0), 0.001);
 
     const items = activeAvatars.map(item => {
       const mirroredScreenX = 1.0 - item.person.centroid.x;
@@ -479,7 +707,8 @@ export class StageManager {
       return {
         trackId: item.person.trackId,
         avatar: item.avatar,
-        targetX: rawX
+        targetX: rawX,
+        targetZ: -Math.min(0.6, Math.max(0, 1 - (item.person.scale || nearest) / nearest))
       };
     });
 
@@ -499,12 +728,42 @@ export class StageManager {
       }
     }
 
+    // Keep 2-person pairs comfortably close and balanced around stage center
+    if (items.length === 2) {
+      const dist = items[1].targetX - items[0].targetX;
+      if (dist > MAX_PAIR_SEPARATION) {
+        const excess = (dist - MAX_PAIR_SEPARATION) * 0.5;
+        items[0].targetX += excess;
+        items[1].targetX -= excess;
+      }
+      const pairMid = (items[0].targetX + items[1].targetX) * 0.5;
+      const centerShift = pairMid * 0.72;
+      items[0].targetX -= centerShift;
+      items[1].targetX -= centerShift;
+    }
+
     // Smoothly apply position via EMA
+    let minStageX = Infinity;
+    let maxStageX = -Infinity;
     for (const item of items) {
       const curX = item.avatar.stagePosition.x;
       const smoothedX = curX * 0.82 + item.targetX * 0.18;
-      item.avatar.setStagePosition(smoothedX, 0, 0);
+      item.avatar.setStagePosition(smoothedX, 0, item.avatar.stagePosition.z * 0.9 + item.targetZ * 0.1);
+      if (smoothedX < minStageX) minStageX = smoothedX;
+      if (smoothedX > maxStageX) maxStageX = smoothedX;
     }
+
+    // Expand 3D stage environment to frame the group
+    const span = Math.max(0.7, maxStageX - minStageX);
+    this._envTargetGroupActive = 1.0;
+    this._envTargetCenterX = (minStageX + maxStageX) * 0.5;
+    this._envTargetScaleX = Math.max(1.45, Math.min(2.6, 1.0 + span * 0.82));
+    this._envTargetScaleZ = 1.15;
+    this._envActiveTargets = items.map(it => ({
+      trackId: it.trackId,
+      x: it.avatar.stagePosition.x,
+      z: it.avatar.stagePosition.z
+    }));
 
     // ── Dynamic Auto-Fit Group Framing ──
     this._computeGroupFraming(items, count, now);
@@ -576,13 +835,21 @@ export class StageManager {
       const left = pos.x - cfg.avatarHalfWidth;
       const right = pos.x + cfg.avatarHalfWidth;
       const bottom = pos.y + cfg.avatarBaseY;
-      const top = pos.y + cfg.avatarHeight;
+      // Use the avatar's real head height; the fixed value is only a fallback
+      const head = item.avatar.headBone;
+      if (head && !this._scratchHead) this._scratchHead = new THREE.Vector3();
+      const top = head
+        ? head.getWorldPosition(this._scratchHead).y + 0.22 // skull and hair above the head bone
+        : pos.y + cfg.avatarHeight;
 
       if (left < gMin.x) gMin.x = left;
       if (right > gMax.x) gMax.x = right;
       if (bottom < gMin.y) gMin.y = bottom;
       if (top > gMax.y) gMax.y = top;
     }
+
+    // Frame head to waist from the tallest head, so height differences don't push the camera back
+    gMin.y = gMax.y - 0.95;
 
     // Group center
     gCenter.x = (gMin.x + gMax.x) * 0.5;
@@ -603,6 +870,10 @@ export class StageManager {
     const distForWidth = (groupWidth * 0.5) / (Math.tan(fovRad * 0.5) * aspect);
 
     let requiredZ = Math.max(distForHeight, distForWidth);
+    // Give multi-person scenes comfortable horizontal & vertical breathing room above HUD cards
+    if (count >= 2) {
+      requiredZ = Math.max(requiredZ * 1.12, 2.35);
+    }
     requiredZ = Math.max(cfg.minCameraZ, Math.min(cfg.maxCameraZ, requiredZ));
 
     const defCamY = this.defaultCamPos?.y ?? 1.28;
@@ -610,12 +881,15 @@ export class StageManager {
 
     // Target camera position: centered on group, at required distance
     const newTargetX = gCenter.x;
-    const newTargetY = gCenter.y * 0.5 + defCamY * 0.5; // Blend with default Y
+    // Anchor the view to the tallest head, leaving room for the top HUD bar
+    const halfViewH = requiredZ * Math.tan(fovRad * 0.5);
+    const lookY = gMax.y + 0.16 - halfViewH;
+    const newTargetY = lookY + (defCamY - defTgtY);
     const newTargetZ = requiredZ;
 
     // Target look-at: group center vertically, preserve X centering
     const newLookAtX = gCenter.x;
-    const newLookAtY = gCenter.y * 0.5 + defTgtY * 0.5;
+    const newLookAtY = lookY;
 
     // ── Hysteresis: only update if framing change exceeds threshold ──
     const curZ = this._targetCamPos?.z ?? (this.defaultCamPos?.z ?? 0.9);
@@ -634,7 +908,9 @@ export class StageManager {
       this._currentLerpAlpha = cfg.contractLerpAlpha;
     }
 
-    if (deltaZ > cfg.minFramingDelta || deltaX > cfg.minFramingDelta || this._framingDirty) {
+    const deltaY = Math.abs(newTargetY - (this._targetCamPos?.y ?? defCamY));
+
+    if (deltaY > cfg.minFramingDelta || deltaZ > cfg.minFramingDelta || deltaX > cfg.minFramingDelta || this._framingDirty) {
       if (!this._targetCamPos) this._targetCamPos = new THREE.Vector3();
       if (!this._targetCamLookAt) this._targetCamLookAt = new THREE.Vector3();
       this._targetCamPos.set(newTargetX, newTargetY, newTargetZ);
@@ -752,7 +1028,11 @@ export class StageManager {
       this.camera.position.z += (this._targetCamPos.z - this.camera.position.z) * alpha;
       this.controls.target.x += (this._targetCamLookAt.x - this.controls.target.x) * alpha;
       this.controls.target.y += (this._targetCamLookAt.y - this.controls.target.y) * alpha * 0.5;
+      this.controls.target.z += (this._targetCamLookAt.z - this.controls.target.z) * alpha;
     }
+
+    // Update dynamic 3D stage environment (floor expansion, spotlight rings, lighting)
+    this._updateStageEnvironment(clampedDelta);
 
     // Update VRM spring-bone physics for all active avatars
     // Pre-allocated Set avoids per-frame GC (ROOT CAUSE #5)
@@ -810,6 +1090,20 @@ export class StageManager {
     }
     this.avatars.clear();
     this.primaryAvatar = null;
+
+    if (Array.isArray(this._envDisposables)) {
+      for (const res of this._envDisposables) {
+        if (res && typeof res.dispose === 'function') res.dispose();
+      }
+      this._envDisposables = [];
+    }
+    if (this._envGroup) this.scene.remove(this._envGroup);
+    if (this._envBackdropBar) this.scene.remove(this._envBackdropBar);
+    if (this._envHalo) this.scene.remove(this._envHalo);
+    if (Array.isArray(this._spotRings)) {
+      for (const r of this._spotRings) this.scene.remove(r.mesh);
+      this._spotRings = [];
+    }
 
     this.controls.dispose();
     this.renderer.dispose();

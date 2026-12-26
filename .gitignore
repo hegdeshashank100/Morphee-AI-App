@@ -15,3 +15,7 @@ reports/**/*.tmp
 *_telemetry.json
 pipeline_profile_breakdown.json
 benchmark_results.json
+
+# Local archive bundles (kept on disk, excluded from git)
+public.zip
+src/modules.zip

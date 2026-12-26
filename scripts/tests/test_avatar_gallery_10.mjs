@@ -3,10 +3,10 @@
  *
  * Verifies:
  * 1. Exactly 10 default avatars registered in AvatarRegistry.
- * 2. Exactly 5 Male and 5 Female avatars.
+ * 2. Exactly 4 Male and 6 Female avatars.
  * 3. Exact target avatar names and mappings:
- *    - Male: Taro, Kenji, Hiro, Hero, Superhero Male
- *    - Female: Hana, Yuki, Aiko, Fantasy Female, Superhero Female
+ *    - Male: Taro, Hiro, Hero, Superhero Male
+ *    - Female: Hana, Yuki, Aiko, Fantasy Female, Superhero Female, Kenji (Sendagaya Shino)
  * 4. Default avatar is Hana (avatar_b).
  * 5. Metadata fields: id, name, gender/presentation, category, modelPath, thumbnailPath.
  * 6. Query filters: Male (5), Female (5), Anime (5), Stylized (5), All (10).
@@ -50,8 +50,8 @@ assert(all.length === 10, `Registry contains exactly 10 avatars (found: ${all.le
 
 const males = registry.query({ presentation: 'male' });
 const females = registry.query({ presentation: 'female' });
-assert(males.length === 5, `Query 'male' returns exactly 5 avatars (found: ${males.length})`);
-assert(females.length === 5, `Query 'female' returns exactly 5 avatars (found: ${females.length})`);
+assert(males.length === 4, `Query 'male' returns exactly 4 avatars (found: ${males.length})`);
+assert(females.length === 6, `Query 'female' returns exactly 6 avatars (found: ${females.length})`);
 
 // 2. Expected Avatar IDs & Names
 console.log('\n--- 2. Lineup Roster Verification ---');
@@ -64,7 +64,7 @@ const expectedLineup = [
   { id: 'avatar_vita', name: 'Superhero Female', gender: 'female', category: 'stylized', modelFile: 'Vita.vrm', thumbFile: 'avatar_vita.webp' },
   // Male (5)
   { id: 'avatar_c', name: 'Taro', gender: 'male', category: 'anime', modelFile: 'AvatarSample_C.vrm', thumbFile: 'avatar_c.webp' },
-  { id: 'avatar_shino', name: 'Kenji', gender: 'male', category: 'anime', modelFile: 'Sendagaya_Shino.vrm', thumbFile: 'avatar_shino.webp' },
+  { id: 'avatar_shino', name: 'Kenji', gender: 'female', category: 'anime', modelFile: 'Sendagaya_Shino.vrm', thumbFile: 'avatar_shino.webp' },
   { id: 'avatar_fumiriya', name: 'Hiro', gender: 'male', category: 'stylized', modelFile: 'Sakurada_Fumiriya.vrm', thumbFile: 'avatar_fumiriya.webp' },
   { id: 'avatar_goodknight', name: 'Hero', gender: 'male', category: 'stylized', modelFile: 'GoodKnight.vrm', thumbFile: 'avatar_goodknight.webp' },
   { id: 'avatar_cyberpal', name: 'Superhero Male', gender: 'male', category: 'stylized', modelFile: 'Cyberpal.vrm', thumbFile: 'avatar_cyberpal.webp' }

@@ -459,6 +459,8 @@ export class WorkerManager {
    * @param {number} maxPeople
    */
   setMaxPeople(maxPeople) {
+    // Remember it, so a stall restart (or a call before READY) keeps the same capacity
+    if (maxPeople && this._cachedConfig) this._cachedConfig.maxPeople = maxPeople;
     if (this.worker && this.status === 'READY') {
       this.worker.postMessage({
         type: 'SET_OPTIONS',
@@ -474,6 +476,8 @@ export class WorkerManager {
    * @param {number} [maxPeople] - Configured max people for non-single modes
    */
   setTrackingMode(mode, maxPeople = undefined) {
+    const capacity = mode === 'single' ? 1 : maxPeople;
+    if (capacity && this._cachedConfig) this._cachedConfig.maxPeople = capacity;
     if (this.worker && this.status === 'READY') {
       this.worker.postMessage({
         type: 'SET_OPTIONS',

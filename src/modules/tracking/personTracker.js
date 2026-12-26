@@ -122,7 +122,7 @@ export class TrackedPerson {
   constructor(trackId, centroid, bbox, scale, timestampMs) {
     this.trackId = trackId;
     this.state = 'INIT'; // 'INIT' | 'TRACKED' | 'COASTING' | 'REACQUIRED' | 'TERMINATED'
-    
+
     // Spatial state
     this.centroid = { x: centroid.x, y: centroid.y };
     this.prevCentroid = { x: centroid.x, y: centroid.y };
@@ -132,7 +132,7 @@ export class TrackedPerson {
     this.heading = 0;
     this.bbox = { ...bbox };
     this.scale = scale;
-    
+
     // Lifespan & tracking stats
     this.age = 1;
     this.totalTrackedFrames = 1;
@@ -724,9 +724,7 @@ export class PersonTracker {
 
     if (availablePoses.length === 0) {
       for (const track of tracksList) {
-        if (track.state !== 'COASTING' || track.missedFrames > 5) {
-          track.pose = null;
-        }
+        this._expirePose(track);
       }
       return;
     }
@@ -800,12 +798,19 @@ export class PersonTracker {
     // For unmatched tracks, handle staleness
     for (let t = 0; t < tracksList.length; t++) {
       if (!matchedTrackIndices.has(t)) {
-        const track = tracksList[t];
-        if (track.state !== 'COASTING' || track.missedFrames > 5) {
-          track.pose = null;
-          track.poseStale = true;
-        }
+        this._expirePose(tracksList[t]);
       }
+    }
+  }
+
+  /**
+   * Keeps the last body for a moment so one missed detection doesn't drop the arms.
+   * @private
+   */
+  _expirePose(track) {
+    if (this.lastTimestampMs - (track.lastPoseSeenMs || 0) > 600) {
+      track.pose = null;
+      track.poseStale = true;
     }
   }
 

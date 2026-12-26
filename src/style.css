@@ -767,6 +767,11 @@ video, canvas.overlay {
   transition: border-color var(--transition);
 }
 .sidebar-select:focus { border-color: var(--accent); }
+.sidebar-select:disabled,
+select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .sidebar-toggle-row input[type="range"] {
   width: 80px;
   accent-color: var(--accent);

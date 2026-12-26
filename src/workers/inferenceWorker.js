@@ -28,6 +28,58 @@ let poseLandmarker = null;
 let handLandmarker = null;
 let activeDelegate = 'GPU';
 let isInitialized = false;
+let cropPoseLandmarker = null;   // second-look detector for a person the full frame missed
+let poseCapacity = 1;
+let lastFaces = [];
+
+const noseOnFace = (lm, box) => {
+  const n = lm && lm[0];
+  return !!n && Math.abs(n.x - box.cx) < box.w * 0.6 && Math.abs(n.y - box.cy) < box.h * 0.6;
+};
+
+function faceBox(face) {
+  let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+  for (const p of face) {
+    x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
+    y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+  }
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, top: y0 };
+}
+
+// For each face without a body, run pose again on just that part of the frame
+async function findMissingPoses(bitmap, landmarks, world) {
+  if (!cropPoseLandmarker || poseCapacity < 2) return;
+  for (const face of lastFaces.slice(0, poseCapacity)) {
+    const box = faceBox(face);
+    if (landmarks.some((lm) => noseOnFace(lm, box))) continue;
+
+    const W = bitmap.width, H = bitmap.height;
+    const sx = Math.max(0, Math.floor((box.cx - box.w * 2) * W));
+    const sy = Math.max(0, Math.floor((box.top - box.h * 0.6) * H));
+    const sw = Math.min(W - sx, Math.ceil(box.w * 4 * W));
+    const sh = H - sy;
+    if (sw < 64 || sh < 64) continue;
+
+    const crop = await createImageBitmap(bitmap, sx, sy, sw, sh);
+    try {
+      const found = cropPoseLandmarker.detect(crop);
+      // The neighbour may also be inside the crop, so keep only the body under this face
+      const toFrame = (lm) => lm.map((p) => ({
+        ...p, x: (sx + p.x * sw) / W, y: (sy + p.y * sh) / H, z: p.z * (sw / W)
+      }));
+      for (let i = 0; i < (found.landmarks || []).length; i++) {
+        const mapped = toFrame(found.landmarks[i]);
+        if (noseOnFace(mapped, box)) {
+          landmarks.push(mapped);
+          world.push(found.worldLandmarks[i]);
+          break;
+        }
+      }
+    } finally {
+      crop.close();
+    }
+  }
+}
 
 self.onmessage = async (e) => {
   const { type, payload } = e.data;
@@ -86,13 +138,30 @@ self.onmessage = async (e) => {
           baseOptions: { modelAssetPath: models.pose },
           runningMode: 'VIDEO',
           numPoses: maxPeople,
-          minPoseDetectionConfidence: 0.5,
-          minPosePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5
+          // Lower than the 0.5 default so a partly visible second person is still picked up
+          minPoseDetectionConfidence: 0.35,
+          minPosePresenceConfidence: 0.4,
+          minTrackingConfidence: 0.4
         },
         'PoseLandmarker'
       );
       const poseInitMs = performance.now() - tPoseInit0;
+      poseCapacity = maxPeople;
+      try {
+        cropPoseLandmarker = await createLandmarker(
+          PoseLandmarker.createFromOptions,
+          {
+            baseOptions: { modelAssetPath: models.pose },
+            runningMode: 'IMAGE',
+            numPoses: 2,
+            minPoseDetectionConfidence: 0.35,
+            minPosePresenceConfidence: 0.4
+          },
+          'CropPoseLandmarker'
+        );
+      } catch (cropErr) {
+        console.warn('[InferenceWorker] Second-person pose pass unavailable:', cropErr.message);
+      }
 
       const tHandInit0 = performance.now();
       handLandmarker = await createLandmarker(
@@ -145,7 +214,7 @@ self.onmessage = async (e) => {
             if (typeof createImageBitmap !== 'undefined') {
               try {
                 warmupBmp = await createImageBitmap(canvas);
-              } catch (_) {}
+              } catch (_) { }
             }
             warmupInput = warmupBmp || canvas;
           }
@@ -251,6 +320,7 @@ self.onmessage = async (e) => {
         const rawBlendshapes = (rawFace && Array.isArray(rawFace.faceBlendshapes)) ? rawFace.faceBlendshapes : [];
         const rawMatrices = (rawFace && Array.isArray(rawFace.facialTransformationMatrixes)) ? rawFace.facialTransformationMatrixes : [];
 
+        lastFaces = rawFaces;
         const faces = [];
         const blendshapes = [];
         const transformationMatrices = [];
@@ -281,6 +351,11 @@ self.onmessage = async (e) => {
         const rawLandmarks = (rawPose && Array.isArray(rawPose.landmarks)) ? rawPose.landmarks : [];
         const rawWorld = (rawPose && Array.isArray(rawPose.worldLandmarks)) ? rawPose.worldLandmarks : [];
         const poses = [];
+        try {
+          await findMissingPoses(bitmap, rawLandmarks, rawWorld);
+        } catch (cropErr) {
+          console.warn('[InferenceWorker] Second-person pose pass failed:', cropErr.message);
+        }
 
         for (let i = 0; i < rawLandmarks.length; i++) {
           poses.push({
@@ -388,6 +463,9 @@ self.onmessage = async (e) => {
       // to eliminate unnecessary multi-person inference overhead.
       // In multi/auto modes, restore configured capacity.
       // Avoids frequent model reinitialization by calling setOptions without reloading models.
+      if (trackingMode === 'single') poseCapacity = 1;
+      else if (maxPeople) poseCapacity = maxPeople;
+
       if (trackingMode === 'single') {
         if (faceLandmarker && typeof faceLandmarker.setOptions === 'function') {
           faceLandmarker.setOptions({ numFaces: 1 });
@@ -421,6 +499,9 @@ self.onmessage = async (e) => {
       if (faceLandmarker && typeof faceLandmarker.close === 'function') faceLandmarker.close();
       if (poseLandmarker && typeof poseLandmarker.close === 'function') poseLandmarker.close();
       if (handLandmarker && typeof handLandmarker.close === 'function') handLandmarker.close();
+      if (cropPoseLandmarker && typeof cropPoseLandmarker.close === 'function') cropPoseLandmarker.close();
+      cropPoseLandmarker = null;
+      lastFaces = [];
       faceLandmarker = null;
       poseLandmarker = null;
       handLandmarker = null;

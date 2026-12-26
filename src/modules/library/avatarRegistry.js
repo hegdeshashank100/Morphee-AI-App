@@ -14,7 +14,7 @@ export const AVATAR_CATEGORIES = ['all', 'anime', 'stylized', 'community'];
 
 /**
  * Verified base avatars present and verified in the Morphee AI project.
- * Curated to exactly 10 avatars: 5 Male, 5 Female.
+ * Curated to exactly 10 avatars: 4 Male, 6 Female.
  * All models have local offline assets in public/avatars/ and thumbnails in public/avatar-previews/.
  */
 export const INITIAL_AVATAR_DEFINITIONS = [
@@ -180,12 +180,12 @@ export const INITIAL_AVATAR_DEFINITIONS = [
   {
     id: 'avatar_shino',
     name: 'Kenji',
-    presentation: 'male',
-    gender: 'male',
+    presentation: 'female',
+    gender: 'female',
     category: 'anime',
     style: 'anime',
-    tags: ['vroid', 'male', 'casual', 'hoodie', 'streetwear', 'bundled'],
-    emoji: '👨',
+    tags: ['vroid', 'female', 'student', 'uniform', 'bundled'],
+    emoji: '👩',
     thumbnail: '/avatar-previews/avatar_shino.webp',
     thumbnailPath: '/avatar-previews/avatar_shino.webp',
     url: '/avatars/Sendagaya_Shino.vrm',
@@ -201,7 +201,7 @@ export const INITIAL_AVATAR_DEFINITIONS = [
     bundled: true,
     loadingPriority: 'normal',
     cachePriority: 'normal',
-    description: 'VRoid casual male student council president in modern anime streetwear with black hoodie and jeans.'
+    description: 'VRoid anime female student character with long dark hair and school uniform with blue bow.'
   },
   {
     id: 'avatar_fumiriya',
@@ -370,6 +370,10 @@ export class AvatarRegistry {
     for (const def of definitions) {
       this.register(def);
     }
+  }
+
+  unregister(id) {
+    return this._avatars.delete(id);
   }
 
   get(id) {
