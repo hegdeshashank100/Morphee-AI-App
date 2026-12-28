@@ -927,6 +927,79 @@ export class StageManager {
   }
 
   /**
+   * Resets camera framing, dynamic studio environment, lights, halo rings,
+   * and primary avatar stage position back to clean solo defaults.
+   */
+  resetEnvironment() {
+    if (this._cameraState && typeof this._cameraState.reset === 'function') {
+      this._cameraState.reset();
+    }
+
+    if (this.defaultCamPos) {
+      if (this._targetCamPos) this._targetCamPos.copy(this.defaultCamPos);
+      if (this.camera?.position) this.camera.position.copy(this.defaultCamPos);
+      this._targetCamZ = this.defaultCamPos.z;
+    }
+    if (this.defaultCamTarget) {
+      if (this._targetCamLookAt) this._targetCamLookAt.copy(this.defaultCamTarget);
+      if (this.controls?.target) this.controls.target.copy(this.defaultCamTarget);
+    }
+    if (this.controls && typeof this.controls.update === 'function') {
+      this.controls.update();
+    }
+
+    this._lastPopulation = 0;
+    this._framingDirty = true;
+
+    this._envTargetScaleX = 1.0;
+    this._envTargetScaleZ = 1.0;
+    this._envTargetCenterX = 0.0;
+    this._envTargetGroupActive = 0.0;
+    this._envCurrentGroupActive = 0.0;
+    this._envCurrentCenterX = 0.0;
+    this._envActiveTargets = [];
+
+    if (this._envGroup) {
+      this._envGroup.position.x = 0;
+      this._envGroup.scale.set(1, 1, 1);
+    }
+    if (this._envRingMat) this._envRingMat.opacity = 0.28;
+    if (this._envBackdropBar) {
+      this._envBackdropBar.position.x = 0;
+      this._envBackdropBar.scale.x = 1.0;
+      if (this._envBackdropBarMat) this._envBackdropBarMat.opacity = 0.18;
+    }
+    if (this._envHalo) {
+      this._envHalo.position.x = 0;
+      this._envHalo.scale.set(1, 1, 1);
+      if (this._envHaloMat) this._envHaloMat.opacity = 0.12;
+    }
+    if (this._keyLight) {
+      this._keyLight.position.x = 0.6;
+      this._keyLight.intensity = 1.6;
+    }
+    if (this._fillLight) {
+      this._fillLight.position.x = -0.8;
+      this._fillLight.intensity = 0.5;
+    }
+    if (this._rimLight) {
+      this._rimLight.position.x = 0.0;
+      this._rimLight.intensity = 0.45;
+    }
+    if (Array.isArray(this._spotRings)) {
+      for (const ring of this._spotRings) {
+        ring.trackId = null;
+        if (ring.mat) ring.mat.opacity = 0;
+        if (ring.mesh) ring.mesh.visible = false;
+      }
+    }
+
+    if (this.primaryAvatar && typeof this.primaryAvatar.setStagePosition === 'function') {
+      this.primaryAvatar.setStagePosition(0, 0, 0);
+    }
+  }
+
+  /**
    * Connects an external camera state object (from CameraNavigator).
    * When cameraState.mode === 'MANUAL', the render loop reads desired
    * camera position from cameraState instead of auto-framing.

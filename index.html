@@ -244,10 +244,29 @@
         <span class="strip-label">DELEGATE</span>
         <span class="strip-val" id="stripDelegate">GPU</span>
       </div>
+      <button class="strip-diag-btn" id="toggleExprBtn" title="Toggle manual expression sliders">
+        Expressions
+      </button>
       <button class="strip-diag-btn" id="toggleDiagBtn" title="Toggle detailed diagnostic telemetry and bottleneck profiling">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
         Diagnostics
       </button>
+    </div>
+
+    <!-- Collapsible Manual Expression Sliders Drawer -->
+    <div class="card expression-drawer" id="expressionDrawer" style="display: none;">
+      <div class="card-header">
+        <h2>Expression Sliders</h2>
+        <div class="expr-header-actions">
+          <label class="expr-override-label" title="Hold slider values over live face tracking">
+            <input type="checkbox" id="exprOverrideToggle">
+            Override face
+          </label>
+          <button class="expr-reset-btn" id="resetExprSlidersBtn" type="button">Reset</button>
+          <span class="diag-close" id="closeExprBtn">✕ Close</span>
+        </div>
+      </div>
+      <div class="expr-grid" id="expressionSlidersGrid"></div>
     </div>
 
     <!-- Collapsible Detailed Diagnostics & Quality Telemetry Drawer -->

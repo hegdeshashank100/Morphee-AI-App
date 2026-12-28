@@ -113,14 +113,19 @@ export class CameraNavigator {
     this._focusBtn.addEventListener('click', () => this._focusOnHead());
 
     // Reset button
-    this._resetBtn.addEventListener('click', () => {
-      cameraState.reset();
-      this._zoomSlider.value = 100;
-      this._updateTargetBoxPosition();
-    });
+    this._resetBtn.addEventListener('click', () => this.resetUI());
 
     // Keyboard controls
     this._container.addEventListener('keydown', this._onKeyDown);
+  }
+
+  /**
+   * Resets camera state and syncs the navigator UI controls back to defaults.
+   */
+  resetUI() {
+    cameraState.reset();
+    if (this._zoomSlider) this._zoomSlider.value = 100;
+    this._updateTargetBoxPosition();
   }
 
   // ── Interaction Mode ──

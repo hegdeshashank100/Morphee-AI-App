@@ -1596,3 +1596,64 @@ select:focus, .styled-select:focus {
   background: rgba(26, 32, 46, 0.95);
 }
 
+/* ─── EXPRESSION SLIDERS DRAWER ─── */
+.expression-drawer {
+  margin-bottom: 10px;
+}
+.expr-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.expr-override-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.expr-override-label input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.expr-reset-btn {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 9px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.expr-reset-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.expr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px 18px;
+  padding-top: 8px;
+}
+.expr-slider-row {
+  display: grid;
+  grid-template-columns: 74px 1fr 34px;
+  align-items: center;
+  gap: 8px;
+}
+.expr-slider-label {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.expr-slider-input {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.expr-slider-val {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  text-align: right;
+}
+

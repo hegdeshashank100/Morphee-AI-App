@@ -140,6 +140,7 @@ import { performanceManager } from './modules/performance/performanceManager.js'
 import { settingsManager } from './modules/core/settingsManager.js';
 import { renderScheduler } from './modules/core/renderScheduler.js';
 import { MultiPersonHUD, TRACK_COLORS, getTrackColor } from './modules/ui/multiPersonHud.js';
+import { ExpressionSlidersController } from './modules/ui/expressionSliders.js';
 import { CameraNavigator } from './modules/ui/cameraNavigator.js';
 import { cameraState } from './modules/ui/cameraState.js';
 
@@ -152,6 +153,17 @@ faceRenderer.resize();
 faceRenderer.startRenderLoop();
 
 const multiPersonHud = new MultiPersonHUD();
+
+// Non-invasive manual expression sliders (collapsed by default)
+const expressionSliders = new ExpressionSlidersController({
+  gridEl: document.getElementById('expressionSlidersGrid'),
+  drawerEl: document.getElementById('expressionDrawer'),
+  toggleBtn: document.getElementById('toggleExprBtn'),
+  closeBtn: document.getElementById('closeExprBtn'),
+  resetBtn: document.getElementById('resetExprSlidersBtn'),
+  overrideToggle: document.getElementById('exprOverrideToggle'),
+  getAvatar: () => faceRenderer.stageManager.primaryAvatar
+});
 
 // Track selection state (bidirectionally shared with HUD, Stage Labels, and Camera PiP)
 let selectedTrackId = null;
@@ -480,7 +492,8 @@ function clearGalleryNotification() {
   galleryNotification.textContent = '';
 }
 
-async function loadModel(modelDefOrId) {
+async function loadModel(modelDefOrId, options = {}) {
+  const { resetEnvironment = false } = options;
   loadingOverlay.style.display = 'flex';
   if (activeModelPill) activeModelPill.textContent = 'Loading…';
 
@@ -498,6 +511,19 @@ async function loadModel(modelDefOrId) {
     faceRenderer.stageManager.setPrimaryAvatar(result.avatar);
     faceRenderer.stageManager.addTrackAvatar(1, result.avatar);
     result.avatar.visible = true;
+
+    // 4. Auto-reset 3D stage environment, camera, calibration, and expressions on manual switch
+    if (resetEnvironment) {
+      if (typeof result.avatar.resetTorsoCalibration === 'function') {
+        result.avatar.resetTorsoCalibration();
+      }
+      if (typeof result.avatar.resetAllInfluences === 'function') {
+        result.avatar.resetAllInfluences();
+      }
+      expressionSliders.reset();
+      faceRenderer.stageManager.resetEnvironment();
+      cameraNavigator.resetUI();
+    }
 
     loadingOverlay.style.display = 'none';
     const expressionCount = Object.keys(result.avatar.vrm?.expressionManager?.expressionMap ?? {}).length || 8;
@@ -614,12 +640,12 @@ function renderAvatarGallery() {
       </div>
     `;
 
-    // Card click triggers lazy load
+    // Card click triggers lazy load and auto-resets the 3D environment
     card.addEventListener('click', (e) => {
       // Ignore if favorite button was clicked
       if (e.target.closest('.fav-btn')) return;
       if (model.id === currentModelId) return;
-      loadModel(model);
+      loadModel(model, { resetEnvironment: true });
     });
 
     // Favorite button click
@@ -1424,14 +1450,16 @@ function loop() {
         continue;
       }
 
-      // Apply face tracking
-      if (person.face) {
+      // Apply face tracking (skipped for primary avatar only when manual slider override is enabled)
+      if (person.face && !(person === primary && expressionSliders.isOverrideActive())) {
         avatar.updateFace(person.face, {
           smoothingAlpha: alpha,
           headPoseEnabled,
           dtMs: dtFrame,
           confidence: person.face.confidence ?? person.confidence
         });
+      } else if (person === primary && expressionSliders.isOverrideActive()) {
+        expressionSliders.applyCurrentValues(avatar);
       }
 
       // Apply body / arm tracking
